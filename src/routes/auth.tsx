@@ -74,7 +74,7 @@ function AuthPage() {
             className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
           />
           <input
-            type="password" placeholder="password (min 6)"
+            type="password" placeholder="password (anything works)"
             value={password} onChange={(e) => setPassword(e.target.value)}
             className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
           />
