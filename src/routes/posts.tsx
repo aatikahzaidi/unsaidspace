@@ -36,8 +36,8 @@ function PostsPage() {
     <main className="mx-auto max-w-3xl px-4 pb-24">
       <div className="pt-10 pb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-5xl">The Feed</h1>
-          <p className="text-muted-foreground mt-1">Anonymous, raw, and yours.</p>
+          <h1 className="font-display text-5xl">The Archive</h1>
+          <p className="text-muted-foreground mt-1">Anonymous, messy, unfiltered.</p>
         </div>
         <button onClick={() => setShare(true)} className="btn-primary inline-flex items-center gap-2">
           <Feather size={18} /> Share
