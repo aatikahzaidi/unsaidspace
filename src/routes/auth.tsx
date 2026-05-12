@@ -12,7 +12,7 @@ export const Route = createFileRoute("/auth")({
 
 const schema = z.object({
   email: z.string().trim().email("Invalid email").max(255),
-  password: z.string().min(6, "At least 6 characters").max(72),
+  password: z.string().min(1, "Enter a password").max(72),
 });
 
 function AuthPage() {
