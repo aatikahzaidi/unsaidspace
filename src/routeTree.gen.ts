@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as PostsRouteImport } from './routes/posts'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyPostsRouteImport } from './routes/my-posts'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as IndexRouteImport } from './routes/index'
@@ -17,6 +18,11 @@ import { Route as IndexRouteImport } from './routes/index'
 const PostsRoute = PostsRouteImport.update({
   id: '/posts',
   path: '/posts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyPostsRoute = MyPostsRouteImport.update({
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/my-posts': typeof MyPostsRoute
+  '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/my-posts': typeof MyPostsRoute
+  '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/my-posts': typeof MyPostsRoute
+  '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/my-posts' | '/posts'
+  fullPaths: '/' | '/auth' | '/my-posts' | '/notifications' | '/posts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/my-posts' | '/posts'
-  id: '__root__' | '/' | '/auth' | '/my-posts' | '/posts'
+  to: '/' | '/auth' | '/my-posts' | '/notifications' | '/posts'
+  id: '__root__' | '/' | '/auth' | '/my-posts' | '/notifications' | '/posts'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   MyPostsRoute: typeof MyPostsRoute
+  NotificationsRoute: typeof NotificationsRoute
   PostsRoute: typeof PostsRoute
 }
 
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/posts'
       fullPath: '/posts'
       preLoaderRoute: typeof PostsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-posts': {
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   MyPostsRoute: MyPostsRoute,
+  NotificationsRoute: NotificationsRoute,
   PostsRoute: PostsRoute,
 }
 export const routeTree = rootRouteImport
