@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { catMeta } from "@/lib/categories";
+import { isMean } from "@/lib/kindness";
 import { Heart, MessageCircle, Send } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -63,6 +64,7 @@ export function PostCard({ post }: { post: PostRow }) {
       const text = comment.trim();
       if (!text) throw new Error("Write something first");
       if (text.length > 1000) throw new Error("Keep it under 1000 chars");
+      if (isMean(text)) throw new Error("Be kind ✦ this comment seems mean — try rephrasing");
       const { error } = await supabase.from("comments").insert({
         post_id: post.id, user_id: user.id, content: text,
       });

@@ -21,7 +21,6 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
       if (!t) throw new Error("Add a title");
       if (t.length > 120) throw new Error("Title too long (max 120)");
       if (!c) throw new Error("Write something");
-      if (c.length > 5000) throw new Error("Post too long (max 5000)");
       const { error } = await supabase.from("posts").insert({
         user_id: user.id, title: t, content: c, category,
       });
@@ -87,11 +86,10 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Pour it out…"
-                rows={6}
-                maxLength={5000}
-                className="w-full mt-1 bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary resize-none"
+                rows={8}
+                className="w-full mt-1 bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary resize-y min-h-[160px]"
               />
-              <div className="text-right text-xs text-muted-foreground">{content.length}/5000</div>
+              <div className="text-right text-xs text-muted-foreground">{content.length} chars · no limit</div>
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>

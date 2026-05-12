@@ -12,7 +12,7 @@ export const Route = createFileRoute("/auth")({
 
 const schema = z.object({
   email: z.string().trim().email("Invalid email").max(255),
-  password: z.string().min(6, "At least 6 characters").max(72),
+  password: z.string().min(1, "Enter a password").max(72),
 });
 
 function AuthPage() {
@@ -74,7 +74,7 @@ function AuthPage() {
             className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
           />
           <input
-            type="password" placeholder="password (min 6)"
+            type="password" placeholder="password (anything works)"
             value={password} onChange={(e) => setPassword(e.target.value)}
             className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
           />

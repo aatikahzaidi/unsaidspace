@@ -18,18 +18,16 @@ export function Header() {
         <nav className="flex items-center gap-1 sm:gap-2">
           <NavLink to="/" icon={<Home size={16} />} label="Home" />
           <NavLink to="/posts" icon={<Feather size={16} />} label="Posts" />
+          <NavLink to="/my-posts" icon={<User size={16} />} label="Mine" />
+          <NavLink to="/notifications" icon={<Bell size={16} />} label="Alerts" />
           {user ? (
-            <>
-              <NavLink to="/my-posts" icon={<User size={16} />} label="Mine" />
-              <NavLink to="/notifications" icon={<Bell size={16} />} label="Alerts" />
-              <button
-                onClick={async () => { await signOut(); router.navigate({ to: "/" }); }}
-                className="btn-ghost flex items-center gap-1 text-sm"
-                title="Sign out"
-              >
-                <LogOut size={16} />
-              </button>
-            </>
+            <button
+              onClick={async () => { await signOut(); router.navigate({ to: "/" }); }}
+              className="btn-ghost flex items-center gap-1 text-sm"
+              title="Sign out"
+            >
+              <LogOut size={16} />
+            </button>
           ) : (
             <Link to="/auth" className="btn-primary text-sm">Join</Link>
           )}
