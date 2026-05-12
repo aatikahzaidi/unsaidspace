@@ -1,0 +1,80 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { CATEGORIES } from "@/lib/categories";
+import { PostCard, type PostRow } from "@/components/PostCard";
+import { ShareModal } from "@/components/ShareModal";
+import { Feather } from "lucide-react";
+
+export const Route = createFileRoute("/posts")({
+  head: () => ({
+    meta: [
+      { title: "Posts · Unsaid" },
+      { name: "description", content: "Read anonymous posts from students — poetry, problems, essays, thoughts and feelings." },
+    ],
+  }),
+  component: PostsPage,
+});
+
+function PostsPage() {
+  const [cat, setCat] = useState<string>("all");
+  const [share, setShare] = useState(false);
+
+  const { data: posts = [], isLoading } = useQuery({
+    queryKey: ["posts", cat],
+    queryFn: async () => {
+      let q = supabase.from("posts").select("*").order("created_at", { ascending: false });
+      if (cat !== "all") q = q.eq("category", cat);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data as PostRow[];
+    },
+  });
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 pb-24">
+      <div className="pt-10 pb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-5xl">The Feed</h1>
+          <p className="text-muted-foreground mt-1">Anonymous, raw, and yours.</p>
+        </div>
+        <button onClick={() => setShare(true)} className="btn-primary inline-flex items-center gap-2">
+          <Feather size={18} /> Share
+        </button>
+      </div>
+
+      {/* Categories */}
+      <div className="flex flex-wrap gap-2 mb-8 sticky top-[68px] z-30 glass -mx-4 px-4 py-3 rounded-b-xl">
+        <button
+          onClick={() => setCat("all")}
+          className={`chip ${cat === "all" ? "chip-active" : ""}`}
+        >✦ All</button>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setCat(c.id)}
+            className={`chip ${cat === c.id ? "chip-active" : ""}`}
+          >
+            <span>{c.emoji}</span> {c.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Feed */}
+      <div className="space-y-4">
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
+        {!isLoading && posts.length === 0 && (
+          <div className="card-soft text-center py-12">
+            <p className="font-display text-3xl">It's quiet here.</p>
+            <p className="text-muted-foreground mt-2">Be the first to share something in this space.</p>
+            <button onClick={() => setShare(true)} className="btn-primary mt-4">Write a post</button>
+          </div>
+        )}
+        {posts.map((p) => <PostCard key={p.id} post={p} />)}
+      </div>
+
+      <ShareModal open={share} onClose={() => setShare(false)} />
+    </main>
+  );
+}
