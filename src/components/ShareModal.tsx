@@ -21,7 +21,6 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
       if (!t) throw new Error("Add a title");
       if (t.length > 120) throw new Error("Title too long (max 120)");
       if (!c) throw new Error("Write something");
-      if (c.length > 5000) throw new Error("Post too long (max 5000)");
       const { error } = await supabase.from("posts").insert({
         user_id: user.id, title: t, content: c, category,
       });
