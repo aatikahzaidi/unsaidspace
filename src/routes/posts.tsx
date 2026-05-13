@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { CATEGORIES } from "@/lib/categories";
+import { useCategories, CATEGORY_PROMPTS } from "@/lib/categories";
 import { PostCard, type PostRow } from "@/components/PostCard";
 import { ShareModal } from "@/components/ShareModal";
 import { Feather } from "lucide-react";
@@ -11,7 +11,7 @@ export const Route = createFileRoute("/posts")({
   head: () => ({
     meta: [
       { title: "Posts · Unsaid" },
-      { name: "description", content: "Read anonymous posts from students — poetry, problems, essays, thoughts and feelings." },
+      { name: "description", content: "Read anonymous posts from students — poetry, problems, essays, thoughts and experiences." },
     ],
   }),
   component: PostsPage,
@@ -20,17 +20,28 @@ export const Route = createFileRoute("/posts")({
 function PostsPage() {
   const [cat, setCat] = useState<string>("all");
   const [share, setShare] = useState(false);
+  const categories = useCategories();
 
   const { data: posts = [], isLoading } = useQuery({
     queryKey: ["posts", cat],
     queryFn: async () => {
-      let q = supabase.from("posts").select("*").order("created_at", { ascending: false });
+      let q = supabase
+        .from("posts")
+        .select("*")
+        .order("is_pinned", { ascending: false })
+        .order("pinned_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false });
       if (cat !== "all") q = q.eq("category", cat);
       const { data, error } = await q;
       if (error) throw error;
       return data as PostRow[];
     },
   });
+
+  const promptText =
+    cat === "all"
+      ? "Pick a category or just share what's on your mind."
+      : CATEGORY_PROMPTS[cat] ?? "Have something to say?";
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-24">
@@ -45,12 +56,12 @@ function PostsPage() {
       </div>
 
       {/* Categories */}
-      <div className="flex flex-wrap gap-2 mb-8 sticky top-[68px] z-30 glass -mx-4 px-4 py-3 rounded-b-xl">
+      <div className="flex flex-wrap gap-2 mb-3 sticky top-[68px] z-30 glass -mx-4 px-4 py-3 rounded-b-xl">
         <button
           onClick={() => setCat("all")}
           className={`chip ${cat === "all" ? "chip-active" : ""}`}
         >✦ All</button>
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button
             key={c.id}
             onClick={() => setCat(c.id)}
@@ -61,13 +72,24 @@ function PostsPage() {
         ))}
       </div>
 
+      {/* Prompt + share */}
+      <div className="mb-6 flex items-center justify-between gap-3 px-1">
+        <p className="text-xs text-muted-foreground italic">{promptText}</p>
+        <button
+          onClick={() => setShare(true)}
+          className="text-xs text-[var(--pink)] hover:underline whitespace-nowrap"
+        >
+          Write a post →
+        </button>
+      </div>
+
       {/* Feed */}
       <div className="space-y-4">
         {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {!isLoading && posts.length === 0 && (
           <div className="card-soft text-center py-12">
             <p className="font-display text-3xl">It's quiet here.</p>
-            <p className="text-muted-foreground mt-2">Be the first to share something in this space.</p>
+            <p className="text-muted-foreground mt-2">{promptText}</p>
             <button onClick={() => setShare(true)} className="btn-primary mt-4">Write a post</button>
           </div>
         )}
