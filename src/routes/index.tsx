@@ -25,10 +25,10 @@ function Index() {
             <Sparkles size={14} className="text-[var(--yellow)]" />
             a safe corner of the internet
           </div>
-          <h1 className="font-display text-6xl sm:text-8xl leading-[0.95]">
+          <h1 className="font-display text-5xl sm:text-7xl leading-[0.95]">
             Say the things you <br />
             <span className="text-[var(--pink)]">couldn't</span> say
-            <Star className="inline-block w-8 h-8 ml-2 text-[var(--yellow)] -translate-y-6" />
+            <Star className="inline-block w-7 h-7 ml-2 text-[var(--yellow)] -translate-y-5" />
           </h1>
           <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto">
             Unsaid is an anonymous space for students and teens to share what's on
@@ -71,9 +71,9 @@ function Index() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <Feature color="pink" icon={<Shield />} title="Anonymous" desc="No names, no profiles. Only your words." />
-            <Feature color="mint" icon={<Heart />} title="Kind" desc="Hearts on posts and comments — no dislikes." />
+            <Feature color="mint" icon={<Heart />} title="Interact" desc="Hearts on posts and comments — no dislikes." />
             <Feature color="yellow" icon={<Users />} title="By students" desc="Made for teens, by a teen." />
-            <Feature color="lilac" icon={<Sparkles />} title="Categories" desc="Poetry, problems, essays, thoughts." />
+            <Feature color="lilac" icon={<PencilStar />} title="Creative" desc="Thoughts, art, poems, and more." />
           </div>
         </div>
       </section>
@@ -100,9 +100,20 @@ function Index() {
 
       <footer className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-muted-foreground">
         <HeartDoodle className="w-6 h-6 mx-auto text-[var(--pink)]" />
-        <p className="mt-2">Unsaid · a leadership project · made with care</p>
+        <p className="mt-2">Unsaid · An Initiative by Aatikah · made with care</p>
       </footer>
     </main>
+  );
+}
+
+// Hand-drawn pencil-style star doodle
+function PencilStar() {
+  return (
+    <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 4 l3 8 8.5 1 -6.5 5.5 2 8.5 -7 -4.5 -7 4.5 2 -8.5 -6.5 -5.5 8.5 -1 z" />
+      <path d="M11 7 q1 -1 2 0" opacity="0.7" />
+      <path d="M22 24 q1 -1 2 0" opacity="0.5" />
+    </svg>
   );
 }
 

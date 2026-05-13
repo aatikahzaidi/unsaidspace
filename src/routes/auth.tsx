@@ -65,14 +65,21 @@ function AuthPage() {
           {mode === "signup" ? "Join Unsaid" : "Welcome back"}
         </h1>
         <p className="text-center text-muted-foreground text-sm mt-1">
-          Your email is only used to log in. <br/>It's never shown on posts or comments.
+          Your identity stays anonymous on every post and comment.
         </p>
         <form onSubmit={submit} className="mt-6 space-y-3">
-          <input
-            type="email" placeholder="email"
-            value={email} onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
-          />
+          <div>
+            <input
+              type="email" placeholder="email"
+              value={email} onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
+            />
+            <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug px-1">
+              ✦ We only ask for your email so you can log back in and see <em>your</em> posts,
+              notifications, and comments. It's never shown anywhere on the site — not on your
+              posts, not to other users, not in comments.
+            </p>
+          </div>
           <input
             type="password" placeholder="password (anything works)"
             value={password} onChange={(e) => setPassword(e.target.value)}

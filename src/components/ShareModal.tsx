@@ -2,17 +2,36 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { CATEGORIES } from "@/lib/categories";
-import { X } from "lucide-react";
+import { useCategories, ART_MEDIA_ID } from "@/lib/categories";
+import { X, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+
+const ALLOWED = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
 
 export function ShareModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const categories = useCategories();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<string>("thoughts");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  const handleFile = (f: File | null) => {
+    if (!f) { setImageFile(null); setImagePreview(null); return; }
+    if (!ALLOWED.includes(f.type.toLowerCase())) {
+      toast.error("Only PNG, JPG, JPEG, or WEBP allowed");
+      return;
+    }
+    if (f.size > 8 * 1024 * 1024) {
+      toast.error("Image must be under 8MB");
+      return;
+    }
+    setImageFile(f);
+    setImagePreview(URL.createObjectURL(f));
+  };
 
   const create = useMutation({
     mutationFn: async () => {
@@ -20,15 +39,29 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
       const t = title.trim(); const c = content.trim();
       if (!t) throw new Error("Add a title");
       if (t.length > 120) throw new Error("Title too long (max 120)");
-      if (!c) throw new Error("Write something");
+      if (!c && !imageFile) throw new Error("Write something or attach an image");
+
+      let image_url: string | null = null;
+      if (imageFile && category === ART_MEDIA_ID) {
+        const ext = imageFile.name.split(".").pop()?.toLowerCase() || "png";
+        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from("post-images")
+          .upload(path, imageFile, { contentType: imageFile.type });
+        if (upErr) throw upErr;
+        const { data: pub } = supabase.storage.from("post-images").getPublicUrl(path);
+        image_url = pub.publicUrl;
+      }
+
       const { error } = await supabase.from("posts").insert({
-        user_id: user.id, title: t, content: c, category,
+        user_id: user.id, title: t, content: c, category, image_url,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Posted anonymously ✦");
       setTitle(""); setContent(""); setCategory("thoughts");
+      setImageFile(null); setImagePreview(null);
       qc.invalidateQueries({ queryKey: ["posts"] });
       qc.invalidateQueries({ queryKey: ["my-posts"] });
       onClose();
@@ -40,7 +73,7 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="card-soft w-full max-w-lg relative">
+      <div className="card-soft w-full max-w-lg relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-3 right-3 p-1 rounded-full hover:bg-secondary"
@@ -75,11 +108,33 @@ export function ShareModal({ open, onClose }: { open: boolean; onClose: () => vo
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full mt-1 bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary"
               >
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.emoji}  {c.label}</option>
                 ))}
               </select>
             </div>
+
+            {category === ART_MEDIA_ID && (
+              <div>
+                <label className="text-xs uppercase tracking-wider text-muted-foreground">Attach an image</label>
+                <label className="mt-1 flex items-center gap-2 cursor-pointer bg-input border border-dashed border-border rounded-lg px-3 py-3 hover:border-primary transition">
+                  <ImagePlus size={18} />
+                  <span className="text-sm text-muted-foreground">
+                    {imageFile ? imageFile.name : "PNG, JPG, JPEG or WEBP"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                    className="hidden"
+                    onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                {imagePreview && (
+                  <img src={imagePreview} alt="preview" className="mt-2 rounded-lg max-h-60 border border-border" />
+                )}
+              </div>
+            )}
+
             <div>
               <label className="text-xs uppercase tracking-wider text-muted-foreground">Your words</label>
               <textarea

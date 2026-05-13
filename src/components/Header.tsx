@@ -1,9 +1,9 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useAuth, signOut } from "@/lib/auth";
-import { Bell, Feather, Home, User, LogOut } from "lucide-react";
+import { Bell, Feather, Home, User, LogOut, Shield } from "lucide-react";
 
 export function Header() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const router = useRouter();
 
   return (
@@ -18,8 +18,9 @@ export function Header() {
         <nav className="flex items-center gap-1 sm:gap-2">
           <NavLink to="/" icon={<Home size={16} />} label="Home" />
           <NavLink to="/posts" icon={<Feather size={16} />} label="Posts" />
-          <NavLink to="/my-posts" icon={<User size={16} />} label="Mine" />
+          <NavLink to="/my-posts" icon={<User size={16} />} label="Me" />
           <NavLink to="/notifications" icon={<Bell size={16} />} label="Alerts" />
+          {isAdmin && <NavLink to="/admin" icon={<Shield size={16} />} label="Admin" />}
           {user ? (
             <button
               onClick={async () => { await signOut(); router.navigate({ to: "/" }); }}
