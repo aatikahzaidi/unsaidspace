@@ -7,7 +7,7 @@ import { useCategories } from "@/lib/categories";
 import { PostCard, type PostRow } from "@/components/PostCard";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { toast } from "sonner";
-import { Trash2, Plus, Sparkles, BarChart3, Pin } from "lucide-react";
+import { Trash2, Plus, BarChart3, Pin } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · Unsaid" }] }),
@@ -42,7 +42,7 @@ function AdminPage() {
     <main className="mx-auto max-w-5xl px-4 pb-24">
       <div className="pt-10 pb-6">
         <h1 className="font-display text-5xl">Admin</h1>
-        <p className="text-muted-foreground mt-1">Moderate posts, manage categories, set weekly prompts, and view stats.</p>
+        <p className="text-muted-foreground mt-1">Moderate posts, manage categories, and view stats.</p>
       </div>
       <Stats />
       <Categories />
