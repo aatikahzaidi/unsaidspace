@@ -4,6 +4,7 @@ type Props = {
   onConfirm: () => void;
   message?: string;
   busy?: boolean;
+  confirmLabel?: string;
 };
 
 export function ConfirmModal({
@@ -12,6 +13,7 @@ export function ConfirmModal({
   onConfirm,
   message = "Are you sure you want to delete this item?",
   busy = false,
+  confirmLabel = "Delete",
 }: Props) {
   if (!open) return null;
   return (
@@ -23,22 +25,20 @@ export function ConfirmModal({
         className="card-soft w-full max-w-sm text-center relative"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "color-mix(in oklab, var(--card) 90%, var(--pink) 10%)",
+          background: "color-mix(in oklab, var(--card) 92%, var(--pink) 8%)",
         }}
       >
-        <div className="font-display text-3xl text-[var(--pink)]">✦</div>
-        <p className="mt-2 text-foreground/90">{message}</p>
+        <p className="mt-1 text-foreground/90">{message}</p>
         <div className="mt-6 flex flex-col items-center gap-3">
           <button
             onClick={onConfirm}
             disabled={busy}
-            className="px-6 py-2 rounded-full font-semibold text-destructive-foreground disabled:opacity-50"
+            className="px-6 py-2 rounded-full font-semibold text-white disabled:opacity-50"
             style={{
-              background: "var(--destructive)",
-              boxShadow: "0 8px 20px -8px var(--destructive)",
+              background: "color-mix(in oklab, var(--destructive) 75%, transparent)",
             }}
           >
-            {busy ? "Deleting…" : "Delete"}
+            {busy ? "…" : confirmLabel}
           </button>
           <button
             onClick={onCancel}
