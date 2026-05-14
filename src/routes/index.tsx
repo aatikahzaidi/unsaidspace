@@ -21,7 +21,7 @@ function Index() {
       <section className="relative overflow-hidden hero-bg">
         <Doodles />
         <div className="relative mx-auto max-w-6xl px-4 pt-20 pb-28 text-center">
-          <div className="inline-flex items-center gap-2 chip mb-6">
+          <div className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full border border-border bg-card text-sm font-medium text-muted-foreground">
             a safe corner of the internet
           </div>
           <h1 className="font-display text-5xl sm:text-7xl leading-[0.95]">
