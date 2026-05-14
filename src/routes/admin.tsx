@@ -46,7 +46,6 @@ function AdminPage() {
       </div>
       <Stats />
       <Categories />
-      <Prompts />
       <Moderation />
     </main>
   );
@@ -176,99 +175,6 @@ function Categories() {
         open={!!confirmId}
         busy={remove.isPending}
         message="Remove this category? Posts already in it will keep their tag."
-        onCancel={() => setConfirmId(null)}
-        onConfirm={() => confirmId && remove.mutate(confirmId)}
-      />
-    </section>
-  );
-}
-
-function Prompts() {
-  const qc = useQueryClient();
-  const cats = useCategories();
-  const [prompt, setPrompt] = useState("");
-  const [category, setCategory] = useState<string>("");
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const { data: prompts = [] } = useQuery({
-    queryKey: ["weekly_prompts"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("weekly_prompts").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async () => {
-      if (!prompt.trim()) throw new Error("Write a prompt");
-      const { error } = await supabase.from("weekly_prompts").insert({
-        prompt: prompt.trim(), category: category || null, active: true,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Prompt added");
-      setPrompt(""); setCategory("");
-      qc.invalidateQueries({ queryKey: ["weekly_prompts"] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-
-  const toggle = useMutation({
-    mutationFn: async (p: any) => {
-      const { error } = await supabase.from("weekly_prompts").update({ active: !p.active }).eq("id", p.id);
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["weekly_prompts"] }),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("weekly_prompts").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Removed");
-      setConfirmId(null);
-      qc.invalidateQueries({ queryKey: ["weekly_prompts"] });
-    },
-  });
-
-  return (
-    <section className="mb-10">
-      <h2 className="font-display text-2xl mb-3 flex items-center gap-2"><Sparkles size={18} /> Weekly prompts</h2>
-      <div className="card-soft mb-3 grid sm:grid-cols-[1fr_180px_auto] gap-2">
-        <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Write about a small joy this week"
-          className="bg-input border border-border rounded-lg px-3 py-2 text-sm" />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}
-          className="bg-input border border-border rounded-lg px-3 py-2 text-sm">
-          <option value="">No category</option>
-          {cats.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
-        </select>
-        <button onClick={() => add.mutate()} disabled={add.isPending} className="btn-primary text-sm">Add</button>
-      </div>
-      <div className="space-y-2">
-        {prompts.length === 0 && <p className="text-sm text-muted-foreground">No prompts yet.</p>}
-        {prompts.map((p: any) => (
-          <div key={p.id} className="card-soft flex items-center justify-between gap-3">
-            <div className="flex-1">
-              <p className="text-sm">{p.prompt}</p>
-              <p className="text-xs text-muted-foreground">{p.category ?? "any"} · {p.active ? "active" : "off"}</p>
-            </div>
-            <button onClick={() => toggle.mutate(p)} className="btn-ghost text-xs">
-              {p.active ? "Disable" : "Enable"}
-            </button>
-            <button onClick={() => setConfirmId(p.id)} className="text-muted-foreground hover:text-[var(--pink)]">
-              <Trash2 size={14} />
-            </button>
-          </div>
-        ))}
-      </div>
-      <ConfirmModal
-        open={!!confirmId}
-        busy={remove.isPending}
         onCancel={() => setConfirmId(null)}
         onConfirm={() => confirmId && remove.mutate(confirmId)}
       />
