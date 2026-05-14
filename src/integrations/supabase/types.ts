@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           color: string
@@ -21,6 +39,7 @@ export type Database = {
           emoji: string
           id: string
           label: string
+          prompt: string | null
           sort_order: number
         }
         Insert: {
@@ -29,6 +48,7 @@ export type Database = {
           emoji?: string
           id: string
           label: string
+          prompt?: string | null
           sort_order?: number
         }
         Update: {
@@ -37,6 +57,7 @@ export type Database = {
           emoji?: string
           id?: string
           label?: string
+          prompt?: string | null
           sort_order?: number
         }
         Relationships: []
@@ -45,22 +66,31 @@ export type Database = {
         Row: {
           content: string
           created_at: string
+          flag_reason: string | null
+          flagged_for_review: boolean
           id: string
           post_id: string
+          updated_at: string | null
           user_id: string
         }
         Insert: {
           content: string
           created_at?: string
+          flag_reason?: string | null
+          flagged_for_review?: boolean
           id?: string
           post_id: string
+          updated_at?: string | null
           user_id: string
         }
         Update: {
           content?: string
           created_at?: string
+          flag_reason?: string | null
+          flagged_for_review?: boolean
           id?: string
           post_id?: string
+          updated_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -116,30 +146,36 @@ export type Database = {
         Row: {
           actor_id: string
           comment_id: string | null
+          count: number
           created_at: string
           id: string
           post_id: string | null
           read: boolean
+          reason: string | null
           type: string
           user_id: string
         }
         Insert: {
           actor_id: string
           comment_id?: string | null
+          count?: number
           created_at?: string
           id?: string
           post_id?: string | null
           read?: boolean
+          reason?: string | null
           type: string
           user_id: string
         }
         Update: {
           actor_id?: string
           comment_id?: string | null
+          count?: number
           created_at?: string
           id?: string
           post_id?: string | null
           read?: boolean
+          reason?: string | null
           type?: string
           user_id?: string
         }
@@ -165,33 +201,66 @@ export type Database = {
           category: string
           content: string
           created_at: string
+          flag_reason: string | null
+          flagged_for_review: boolean
           id: string
           image_url: string | null
           is_pinned: boolean
           pinned_at: string | null
           title: string
+          updated_at: string | null
           user_id: string
         }
         Insert: {
           category?: string
           content: string
           created_at?: string
+          flag_reason?: string | null
+          flagged_for_review?: boolean
           id?: string
           image_url?: string | null
           is_pinned?: boolean
           pinned_at?: string | null
           title: string
+          updated_at?: string | null
           user_id: string
         }
         Update: {
           category?: string
           content?: string
           created_at?: string
+          flag_reason?: string | null
+          flagged_for_review?: boolean
           id?: string
           image_url?: string | null
           is_pinned?: boolean
           pinned_at?: string | null
           title?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      suggestions: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          status?: string
           user_id?: string
         }
         Relationships: []
@@ -214,30 +283,6 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
-        }
-        Relationships: []
-      }
-      weekly_prompts: {
-        Row: {
-          active: boolean
-          category: string | null
-          created_at: string
-          id: string
-          prompt: string
-        }
-        Insert: {
-          active?: boolean
-          category?: string | null
-          created_at?: string
-          id?: string
-          prompt: string
-        }
-        Update: {
-          active?: boolean
-          category?: string | null
-          created_at?: string
-          id?: string
-          prompt?: string
         }
         Relationships: []
       }
