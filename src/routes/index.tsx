@@ -36,7 +36,7 @@ function Index() {
           </p>
 
           <div className="mt-10 flex flex-wrap justify-center gap-3">
-            <Link to="/posts" className="btn-primary inline-flex items-center gap-2">
+            <Link to="/posts" search={{ share: 1 } as any} className="btn-primary inline-flex items-center gap-2">
               <Feather size={18} /> Share something
             </Link>
             <Link to="/posts" className="btn-ghost inline-flex items-center gap-2">
