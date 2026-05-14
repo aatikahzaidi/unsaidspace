@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Doodles, Squiggle, HeartDoodle, Star } from "@/components/Doodles";
-import { Feather, MessageCircle, Heart, Sparkles, Shield, Users } from "lucide-react";
+import { Feather, MessageCircle, Heart, Shield, Users } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
