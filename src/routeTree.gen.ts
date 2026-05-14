@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SuggestionsRouteImport } from './routes/suggestions'
 import { Route as PostsRouteImport } from './routes/posts'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyPostsRouteImport } from './routes/my-posts'
@@ -16,6 +17,11 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 
+const SuggestionsRoute = SuggestionsRouteImport.update({
+  id: '/suggestions',
+  path: '/suggestions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PostsRoute = PostsRouteImport.update({
   id: '/posts',
   path: '/posts',
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/my-posts': typeof MyPostsRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/suggestions': typeof SuggestionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/my-posts': typeof MyPostsRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/suggestions': typeof SuggestionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   '/my-posts': typeof MyPostsRoute
   '/notifications': typeof NotificationsRoute
   '/posts': typeof PostsRoute
+  '/suggestions': typeof SuggestionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -81,8 +90,16 @@ export interface FileRouteTypes {
     | '/my-posts'
     | '/notifications'
     | '/posts'
+    | '/suggestions'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/auth' | '/my-posts' | '/notifications' | '/posts'
+  to:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/my-posts'
+    | '/notifications'
+    | '/posts'
+    | '/suggestions'
   id:
     | '__root__'
     | '/'
@@ -91,6 +108,7 @@ export interface FileRouteTypes {
     | '/my-posts'
     | '/notifications'
     | '/posts'
+    | '/suggestions'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -100,10 +118,18 @@ export interface RootRouteChildren {
   MyPostsRoute: typeof MyPostsRoute
   NotificationsRoute: typeof NotificationsRoute
   PostsRoute: typeof PostsRoute
+  SuggestionsRoute: typeof SuggestionsRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/suggestions': {
+      id: '/suggestions'
+      path: '/suggestions'
+      fullPath: '/suggestions'
+      preLoaderRoute: typeof SuggestionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/posts': {
       id: '/posts'
       path: '/posts'
@@ -156,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyPostsRoute: MyPostsRoute,
   NotificationsRoute: NotificationsRoute,
   PostsRoute: PostsRoute,
+  SuggestionsRoute: SuggestionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,11 +1,17 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useCategories, CATEGORY_PROMPTS } from "@/lib/categories";
 import { PostCard, type PostRow } from "@/components/PostCard";
 import { ShareModal } from "@/components/ShareModal";
 import { Feather } from "lucide-react";
+
+const searchSchema = z.object({
+  share: z.coerce.number().optional(),
+  cat: z.string().optional(),
+}).partial();
 
 export const Route = createFileRoute("/posts")({
   head: () => ({
@@ -14,13 +20,25 @@ export const Route = createFileRoute("/posts")({
       { name: "description", content: "Read anonymous posts from students — poetry, problems, essays, thoughts and experiences." },
     ],
   }),
+  validateSearch: (s) => searchSchema.parse(s),
   component: PostsPage,
 });
 
 function PostsPage() {
-  const [cat, setCat] = useState<string>("all");
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const [cat, setCat] = useState<string>(search.cat ?? "all");
   const [share, setShare] = useState(false);
   const categories = useCategories();
+
+  // Auto-open the share modal when arriving from "Share something" CTA
+  useEffect(() => {
+    if (search.share) {
+      setShare(true);
+      navigate({ to: "/posts", search: {}, replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.share]);
 
   const { data: posts = [], isLoading } = useQuery({
     queryKey: ["posts", cat],
