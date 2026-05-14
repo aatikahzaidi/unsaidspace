@@ -22,7 +22,6 @@ function Index() {
         <Doodles />
         <div className="relative mx-auto max-w-6xl px-4 pt-20 pb-28 text-center">
           <div className="inline-flex items-center gap-2 chip mb-6">
-            <Sparkles size={14} className="text-[var(--yellow)]" />
             a safe corner of the internet
           </div>
           <h1 className="font-display text-5xl sm:text-7xl leading-[0.95]">
