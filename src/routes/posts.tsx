@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCategories, CATEGORY_PROMPTS } from "@/lib/categories";
 import { PostCard, type PostRow } from "@/components/PostCard";
 import { ShareModal } from "@/components/ShareModal";
-import { Feather } from "lucide-react";
+import { Feather, Search } from "lucide-react";
 
 const searchSchema = z.object({
   share: z.coerce.number().optional(),
@@ -29,7 +29,17 @@ function PostsPage() {
   const navigate = useNavigate();
   const [cat, setCat] = useState<string>(search.cat ?? "all");
   const [share, setShare] = useState(false);
+  const [query, setQuery] = useState("");
   const categories = useCategories();
+
+  const { data: searchEnabled = false } = useQuery({
+    queryKey: ["app-settings", "search_enabled"],
+    queryFn: async () => {
+      const { data } = await supabase.from("app_settings").select("value").eq("key", "search_enabled").maybeSingle();
+      const v = data?.value as any;
+      return typeof v === "boolean" ? v : !!v?.enabled;
+    },
+  });
 
   // Auto-open the share modal when arriving from "Share something" CTA
   useEffect(() => {
@@ -59,7 +69,14 @@ function PostsPage() {
   const promptText =
     cat === "all"
       ? "Pick a category or just share what's on your mind."
-      : CATEGORY_PROMPTS[cat] ?? "Have something to say?";
+      : CATEGORY_PROMPTS[cat] ?? "";
+
+  const filteredPosts = query.trim()
+    ? posts.filter((p) => {
+        const q = query.trim().toLowerCase();
+        return p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q);
+      })
+    : posts;
 
   return (
     <main className="mx-auto max-w-3xl px-4 pb-24">
@@ -72,6 +89,18 @@ function PostsPage() {
           <Feather size={18} /> Share
         </button>
       </div>
+
+      {searchEnabled && (
+        <div className="mb-4 relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search posts…"
+            className="w-full bg-input border border-border rounded-full pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-primary"
+          />
+        </div>
+      )}
 
       {/* Categories */}
       <div className="flex flex-wrap gap-2 mb-3 sticky top-[68px] z-30 glass -mx-4 px-4 py-3 rounded-b-xl">
@@ -104,17 +133,16 @@ function PostsPage() {
       {/* Feed */}
       <div className="space-y-4">
         {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {!isLoading && posts.length === 0 && (
+        {!isLoading && filteredPosts.length === 0 && (
           <div className="card-soft text-center py-12">
             <p className="font-display text-3xl">It's quiet here.</p>
-            <p className="text-muted-foreground mt-2">{promptText}</p>
-            <button onClick={() => setShare(true)} className="btn-primary mt-4">Write a post</button>
+            {promptText && <p className="text-muted-foreground mt-2">{promptText}</p>}
           </div>
         )}
-        {posts.map((p) => <PostCard key={p.id} post={p} />)}
+        {filteredPosts.map((p) => <PostCard key={p.id} post={p} />)}
       </div>
 
-      <ShareModal open={share} onClose={() => setShare(false)} />
+      <ShareModal open={share} onClose={() => setShare(false)} initialCategory={cat} />
     </main>
   );
 }
