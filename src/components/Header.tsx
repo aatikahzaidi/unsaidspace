@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, signOut } from "@/lib/auth";
-import { Bell, Feather, LogOut, Menu, X, Shield, User, Sparkles } from "lucide-react";
+import { Bell, Feather, LogOut, Menu, X, Shield, User, Lightbulb } from "lucide-react";
 import iconUrl from "@/assets/unsaid-icon.png";
 
 export function Header() {
@@ -32,14 +32,14 @@ export function Header() {
     <header className="sticky top-0 z-40 glass">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 sm:px-4 py-3">
         <Link to="/" className="flex items-center gap-2 group min-w-0">
-          <img src={iconUrl} alt="" className="h-9 w-9 rounded-full bg-white/95 p-1 shadow-[var(--shadow-glow)] group-hover:rotate-[-6deg] transition-transform" />
+          <img src={iconUrl} alt="" className="h-10 w-10 rounded-full shadow-[var(--shadow-glow)] group-hover:rotate-[-6deg] transition-transform" />
           <span className="font-display text-2xl sm:text-3xl leading-none truncate">Unsaid</span>
         </Link>
 
         {/* DESKTOP NAV */}
         <nav className="hidden md:flex items-center gap-1">
           <NavLink to="/posts" icon={<Feather size={16} />} label="Posts" />
-          {user && <NavLink to="/suggestions" icon={<Sparkles size={16} />} label="Suggestions" />}
+          {user && !isAdmin && <NavLink to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
           {user && <NavLink to="/my-posts" icon={<User size={16} />} label="Me" />}
           {user && <BellLink unread={unread} />}
           {user && isAdmin && <NavLink to="/admin" icon={<Shield size={16} />} label="Admin" />}
@@ -77,7 +77,7 @@ export function Header() {
       {openMenu && user && (
         <div className="md:hidden border-t border-border bg-background/95 backdrop-blur">
           <div className="mx-auto max-w-6xl px-4 py-3 flex flex-col gap-1">
-            <MobileItem to="/suggestions" icon={<Sparkles size={16} />} label="Suggestions" />
+            {!isAdmin && <MobileItem to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
             <MobileItem to="/my-posts" icon={<User size={16} />} label="Me" />
             <MobileItem to="/notifications" icon={<Bell size={16} />} label="Alerts" badge={unread} />
             {isAdmin && <MobileItem to="/admin" icon={<Shield size={16} />} label="Admin" />}

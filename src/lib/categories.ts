@@ -27,7 +27,6 @@ export const CATEGORY_PROMPTS: Record<string, string> = {
   essays: "Have an essay or rant you want people to read?",
   experiences: "Lived through something you wanna talk about?",
   art_media: "Made something? Drop your art, photos, or doodles.",
-  other: "Be the first to share something in this space.",
 };
 
 export function useCategories() {

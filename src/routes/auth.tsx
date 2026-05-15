@@ -29,6 +29,7 @@ function AuthPage() {
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: `${window.location.origin}/posts`,
+        extraParams: { prompt: "select_account" },
       });
       if (result.error) {
         toast.error(result.error.message ?? "Couldn't sign in");
