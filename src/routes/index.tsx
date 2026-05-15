@@ -21,7 +21,7 @@ function Index() {
       <section className="relative overflow-hidden hero-bg">
         <Doodles />
         <div className="relative mx-auto max-w-6xl px-4 pt-20 pb-28 text-center">
-          <div className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full border border-border bg-card text-sm font-medium text-muted-foreground">
+          <div className="inline-flex items-center gap-2 mb-6 px-3.5 py-1.5 rounded-full border border-border bg-card text-sm font-medium text-white">
             a safe corner of the internet
           </div>
           <h1 className="font-display text-5xl sm:text-7xl leading-[0.95]">
@@ -100,6 +100,7 @@ function Index() {
       <footer className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-muted-foreground">
         <HeartDoodle className="w-6 h-6 mx-auto text-[var(--pink)]" />
         <p className="mt-2">Unsaid · An Initiative by Aatikah · made with care</p>
+        <p className="mt-1"><Link to="/privacy" className="hover:text-foreground underline-offset-4 hover:underline">Privacy Policy</Link></p>
       </footer>
     </main>
   );

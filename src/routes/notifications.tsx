@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { Heart, MessageCircle, CheckCheck, Pin, ShieldAlert, Sparkles, Flag } from "lucide-react";
+import { Heart, MessageCircle, Pin, ShieldAlert, Sparkles, Flag } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useEffect } from "react";
 
@@ -56,16 +56,9 @@ function NotifPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 pb-24">
-      <div className="pt-10 pb-6 flex justify-between items-end gap-3">
-        <div>
-          <h1 className="font-display text-5xl">Alerts</h1>
-          <p className="text-muted-foreground mt-1">Hearts, replies and updates — never names.</p>
-        </div>
-        {items.length > 0 && (
-          <button onClick={() => markAll.mutate()} className="btn-ghost inline-flex items-center gap-1 text-sm">
-            <CheckCheck size={16} /> Mark read
-          </button>
-        )}
+      <div className="pt-10 pb-6">
+        <h1 className="font-display text-5xl">Alerts</h1>
+        <p className="text-muted-foreground mt-1">Hearts, replies and updates — never names.</p>
       </div>
 
       <div className="space-y-2">

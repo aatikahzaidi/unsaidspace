@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -9,13 +9,20 @@ import { Link } from "@tanstack/react-router";
 
 const ALLOWED = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
 
-export function ShareModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ShareModal({ open, onClose, initialCategory }: { open: boolean; onClose: () => void; initialCategory?: string }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const categories = useCategories();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [category, setCategory] = useState<string>("thoughts");
+  const [category, setCategory] = useState<string>(initialCategory && initialCategory !== "all" ? initialCategory : "thoughts");
+
+  // Sync default category when opened from a specific category view
+  useEffect(() => {
+    if (open && initialCategory && initialCategory !== "all") {
+      setCategory(initialCategory);
+    }
+  }, [open, initialCategory]);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
