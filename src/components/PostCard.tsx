@@ -2,10 +2,14 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { useCategories, catMeta } from "@/lib/categories";
+import { useCategories, catMeta, ART_MEDIA_ID } from "@/lib/categories";
 import { isMean } from "@/lib/kindness";
 import { ConfirmModal } from "@/components/ConfirmModal";
-import { Heart, MessageCircle, Send, Trash2, Pin } from "lucide-react";
+import { ReasonModal } from "@/components/ReasonModal";
+import { ModerationWarning } from "@/components/ModerationWarning";
+import { useServerFn } from "@tanstack/react-start";
+import { moderateText } from "@/lib/moderation.functions";
+import { Heart, MessageCircle, Send, Trash2, Pin, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
@@ -16,21 +20,37 @@ export type PostRow = {
   content: string;
   category: string;
   created_at: string;
+  updated_at?: string | null;
   image_url?: string | null;
   is_pinned?: boolean;
 };
+
+const EDIT_GRACE_MS = 2 * 60 * 60 * 1000; // 2hr
+function isEdited(created: string, updated?: string | null) {
+  if (!updated) return false;
+  return new Date(updated).getTime() - new Date(created).getTime() > EDIT_GRACE_MS;
+}
 
 export function PostCard({ post }: { post: PostRow }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const categories = useCategories();
   const cat = catMeta(categories, post.category);
+  const moderate = useServerFn(moderateText);
+
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [adminReason, setAdminReason] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(post.title);
+  const [editContent, setEditContent] = useState(post.content);
+  const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
+  const [pendingComment, setPendingComment] = useState<string | null>(null);
 
   const isOwner = !!user && user.id === post.user_id;
   const canDeletePost = isOwner || isAdmin;
+  const canEditPost = isOwner || isAdmin;
 
   const { data: likes = [] } = useQuery({
     queryKey: ["likes", "post", post.id],
@@ -66,27 +86,41 @@ export function PostCard({ post }: { post: PostRow }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const addComment = useMutation({
-    mutationFn: async () => {
-      if (!user) throw new Error("Sign in to comment");
-      const text = comment.trim();
-      if (!text) throw new Error("Write something first");
-      if (text.length > 1000) throw new Error("Keep it under 1000 chars");
-      if (isMean(text)) throw new Error("Be kind ✦ this comment seems mean — try rephrasing");
-      const { error } = await supabase.from("comments").insert({
-        post_id: post.id, user_id: user.id, content: text,
+  const submitComment = async (text: string, override = false) => {
+    if (!user) { toast.error("Sign in to comment"); return; }
+    if (text.length > 1000) { toast.error("Keep it under 1000 chars"); return; }
+    if (!override && isMean(text)) {
+      setPendingComment(text);
+      setFlagged({ reason: "harsh language", tag: "comment" });
+      return;
+    }
+    if (!override) {
+      const r = await moderate({ data: { text, kind: "comment" } });
+      if (r.flagged) {
+        setPendingComment(text);
+        setFlagged({ reason: r.reason ?? "policy violation", tag: "comment" });
+        return;
+      }
+    }
+    const { data: inserted, error } = await supabase
+      .from("comments")
+      .insert({ post_id: post.id, user_id: user.id, content: text })
+      .select("id")
+      .single();
+    if (error) { toast.error(error.message); return; }
+    if (override && inserted) {
+      await supabase.rpc("flag_for_review", {
+        _post_id: null, _comment_id: inserted.id, _reason: flagged?.reason ?? "user override",
       });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setComment("");
-      qc.invalidateQueries({ queryKey: ["comments", post.id] });
-      toast.success("Sent anonymously");
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+    }
+    setComment("");
+    setPendingComment(null);
+    setFlagged(null);
+    qc.invalidateQueries({ queryKey: ["comments", post.id] });
+    toast.success(override ? "Sent — admin will review" : "Sent anonymously");
+  };
 
-  const deletePost = useMutation({
+  const ownDelete = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("posts").delete().eq("id", post.id);
       if (error) throw error;
@@ -94,6 +128,40 @@ export function PostCard({ post }: { post: PostRow }) {
     onSuccess: () => {
       toast.success("Deleted");
       setConfirmDelete(false);
+      qc.invalidateQueries({ queryKey: ["posts"] });
+      qc.invalidateQueries({ queryKey: ["my-posts"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const adminDelete = useMutation({
+    mutationFn: async (reason: string) => {
+      const { error } = await supabase.rpc("admin_remove_with_reason", {
+        _post_id: post.id, _comment_id: null, _reason: reason,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Removed");
+      setAdminReason(false);
+      qc.invalidateQueries({ queryKey: ["posts"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const saveEdit = useMutation({
+    mutationFn: async () => {
+      const t = editTitle.trim(); const c = editContent.trim();
+      if (!t) throw new Error("Title can't be empty");
+      const { error } = await supabase
+        .from("posts")
+        .update({ title: t, content: c })
+        .eq("id", post.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditing(false);
+      toast.success("Updated");
       qc.invalidateQueries({ queryKey: ["posts"] });
       qc.invalidateQueries({ queryKey: ["my-posts"] });
     },
@@ -114,6 +182,14 @@ export function PostCard({ post }: { post: PostRow }) {
     },
     onError: (e: any) => toast.error(e.message),
   });
+
+  const handleDeleteClick = () => {
+    if (isAdmin && !isOwner) setAdminReason(true);
+    else setConfirmDelete(true);
+  };
+
+  const isArtMedia = post.category === ART_MEDIA_ID;
+  const edited = isEdited(post.created_at, post.updated_at);
 
   return (
     <article className="card-soft relative overflow-hidden">
@@ -138,6 +214,7 @@ export function PostCard({ post }: { post: PostRow }) {
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+            {edited && <span className="ml-1 italic opacity-70">· edited</span>}
           </span>
           {isAdmin && (
             <button
@@ -148,9 +225,18 @@ export function PostCard({ post }: { post: PostRow }) {
               <Pin size={14} />
             </button>
           )}
+          {canEditPost && !editing && (
+            <button
+              onClick={() => { setEditTitle(post.title); setEditContent(post.content); setEditing(true); }}
+              title="Edit post"
+              className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition"
+            >
+              <Pencil size={14} />
+            </button>
+          )}
           {canDeletePost && (
             <button
-              onClick={() => setConfirmDelete(true)}
+              onClick={handleDeleteClick}
               title="Delete post"
               className="p-1.5 rounded-full text-muted-foreground hover:text-[var(--pink)] hover:bg-secondary transition"
             >
@@ -160,15 +246,42 @@ export function PostCard({ post }: { post: PostRow }) {
         </div>
       </div>
 
-      <h3 className="text-xl font-semibold leading-snug">{post.title}</h3>
-      <p className="mt-2 whitespace-pre-wrap text-foreground/90">{post.content}</p>
-      {post.image_url && (
-        <img
-          src={post.image_url}
-          alt={post.title}
-          className="mt-3 rounded-lg max-h-[480px] w-auto border border-border"
-          loading="lazy"
-        />
+      {editing ? (
+        <div className="space-y-3">
+          <input
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            maxLength={120}
+            className="w-full bg-input border border-border rounded-lg px-3 py-2 text-lg font-semibold focus:outline-none focus:border-primary"
+          />
+          <textarea
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+            rows={6}
+            className="w-full bg-input border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-primary resize-y"
+          />
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setEditing(false)} className="btn-ghost">Cancel</button>
+            <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="btn-primary disabled:opacity-50">
+              <Check size={16} className="inline -mt-0.5 mr-1" /> Save
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <h3 className="text-xl font-semibold leading-snug">{post.title}</h3>
+          <p className="mt-2 whitespace-pre-wrap text-foreground/90">{post.content}</p>
+          {post.image_url && (
+            <img
+              src={post.image_url}
+              alt={post.title}
+              className={isArtMedia
+                ? "mt-3 rounded-lg w-full h-auto border border-border"
+                : "mt-3 rounded-lg max-h-[480px] w-auto border border-border"}
+              loading="lazy"
+            />
+          )}
+        </>
       )}
 
       <div className="mt-4 flex items-center gap-3">
@@ -198,7 +311,7 @@ export function PostCard({ post }: { post: PostRow }) {
             <p className="text-sm text-muted-foreground italic">Be the first to say something.</p>
           )}
           <form
-            onSubmit={(e) => { e.preventDefault(); addComment.mutate(); }}
+            onSubmit={(e) => { e.preventDefault(); const t = comment.trim(); if (t) submitComment(t); }}
             className="flex gap-2 mt-3"
           >
             <input
@@ -211,7 +324,7 @@ export function PostCard({ post }: { post: PostRow }) {
             />
             <button
               type="submit"
-              disabled={!user || addComment.isPending}
+              disabled={!user}
               className="btn-primary !py-2 !px-4 disabled:opacity-50"
             >
               <Send size={16} />
@@ -222,9 +335,21 @@ export function PostCard({ post }: { post: PostRow }) {
 
       <ConfirmModal
         open={confirmDelete}
-        busy={deletePost.isPending}
+        busy={ownDelete.isPending}
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => deletePost.mutate()}
+        onConfirm={() => ownDelete.mutate()}
+      />
+      <ReasonModal
+        open={adminReason}
+        busy={adminDelete.isPending}
+        onCancel={() => setAdminReason(false)}
+        onConfirm={(reason) => adminDelete.mutate(reason)}
+      />
+      <ModerationWarning
+        open={!!flagged && !!pendingComment}
+        flagged={flagged}
+        onCancel={() => { setFlagged(null); setPendingComment(null); }}
+        onConfirm={() => { if (pendingComment) submitComment(pendingComment, true); }}
       />
     </article>
   );
@@ -234,10 +359,15 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [adminReason, setAdminReason] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(comment.content);
 
   const isCommentAuthor = !!user && user.id === comment.user_id;
   const isPostOwner = !!user && user.id === postOwnerId;
   const canDelete = isCommentAuthor || isPostOwner || isAdmin;
+  const canEdit = isCommentAuthor;
+  const edited = isEdited(comment.created_at, comment.updated_at);
 
   const { data: likes = [] } = useQuery({
     queryKey: ["likes", "comment", comment.id],
@@ -261,7 +391,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
     onError: (e: any) => toast.error(e.message),
   });
 
-  const del = useMutation({
+  const ownDel = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("comments").delete().eq("id", comment.id);
       if (error) throw error;
@@ -274,13 +404,66 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
     onError: (e: any) => toast.error(e.message),
   });
 
+  const adminDel = useMutation({
+    mutationFn: async (reason: string) => {
+      const { error } = await supabase.rpc("admin_remove_with_reason", {
+        _post_id: null, _comment_id: comment.id, _reason: reason,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Removed");
+      setAdminReason(false);
+      qc.invalidateQueries({ queryKey: ["comments", postId] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const saveEdit = useMutation({
+    mutationFn: async () => {
+      const t = text.trim();
+      if (!t) throw new Error("Empty");
+      const { error } = await supabase.from("comments").update({ content: t }).eq("id", comment.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditing(false);
+      qc.invalidateQueries({ queryKey: ["comments", postId] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const handleDeleteClick = () => {
+    if (isAdmin && !isCommentAuthor) setAdminReason(true);
+    else setConfirmDelete(true);
+  };
+
   return (
     <div className="rounded-lg bg-secondary/50 px-3 py-2 flex items-start justify-between gap-3">
       <div className="flex-1">
-        <p className="text-sm whitespace-pre-wrap">{comment.content}</p>
-        <p className="text-[10px] text-muted-foreground mt-1">
-          anonymous · {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
-        </p>
+        {editing ? (
+          <div className="space-y-2">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={3}
+              maxLength={1000}
+              className="w-full bg-input border border-border rounded px-2 py-1 text-sm focus:outline-none focus:border-primary resize-y"
+            />
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => { setEditing(false); setText(comment.content); }} className="text-xs text-muted-foreground">Cancel</button>
+              <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="text-xs text-primary font-semibold">Save</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="text-sm whitespace-pre-wrap">{comment.content}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">
+              anonymous · {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
+              {edited && <span className="ml-1 italic">· edited</span>}
+            </p>
+          </>
+        )}
       </div>
       <div className="flex items-center gap-1">
         <button
@@ -289,9 +472,18 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
         >
           <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likes.length}
         </button>
+        {canEdit && !editing && (
+          <button
+            onClick={() => setEditing(true)}
+            title="Edit"
+            className="p-1 rounded text-muted-foreground hover:text-foreground"
+          >
+            <Pencil size={12} />
+          </button>
+        )}
         {canDelete && (
           <button
-            onClick={() => setConfirmDelete(true)}
+            onClick={handleDeleteClick}
             title="Delete comment"
             className="p-1 rounded text-muted-foreground hover:text-[var(--pink)]"
           >
@@ -301,9 +493,15 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
       </div>
       <ConfirmModal
         open={confirmDelete}
-        busy={del.isPending}
+        busy={ownDel.isPending}
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => del.mutate()}
+        onConfirm={() => ownDel.mutate()}
+      />
+      <ReasonModal
+        open={adminReason}
+        busy={adminDel.isPending}
+        onCancel={() => setAdminReason(false)}
+        onConfirm={(reason) => adminDel.mutate(reason)}
       />
     </div>
   );
