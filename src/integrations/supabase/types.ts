@@ -291,6 +291,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_remove_with_reason: {
+        Args: { _comment_id: string; _post_id: string; _reason: string }
+        Returns: undefined
+      }
+      flag_for_review: {
+        Args: { _comment_id: string; _post_id: string; _reason: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -3,6 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useCategories, ART_MEDIA_ID } from "@/lib/categories";
+import { isMean } from "@/lib/kindness";
+import { ModerationWarning } from "@/components/ModerationWarning";
+import { useServerFn } from "@tanstack/react-start";
+import { moderateText } from "@/lib/moderation.functions";
 import { X, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
@@ -40,30 +44,54 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
     setImagePreview(URL.createObjectURL(f));
   };
 
+  const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
+  const moderate = useServerFn(moderateText);
+
+  const doInsert = async (override: boolean) => {
+    if (!user) throw new Error("Sign in to share");
+    const t = title.trim(); const c = content.trim();
+    if (!t) throw new Error("Add a title");
+    if (t.length > 120) throw new Error("Title too long (max 120)");
+    if (!c && !imageFile) throw new Error("Write something or attach an image");
+
+    let image_url: string | null = null;
+    if (imageFile && category === ART_MEDIA_ID) {
+      const ext = imageFile.name.split(".").pop()?.toLowerCase() || "png";
+      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("post-images")
+        .upload(path, imageFile, { contentType: imageFile.type });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("post-images").getPublicUrl(path);
+      image_url = pub.publicUrl;
+    }
+
+    const { data: inserted, error } = await supabase.from("posts").insert({
+      user_id: user.id, title: t, content: c, category, image_url,
+    }).select("id").single();
+    if (error) throw error;
+    if (override && inserted) {
+      await supabase.rpc("flag_for_review", {
+        _post_id: inserted.id, _comment_id: null as any, _reason: flagged?.reason ?? "user override",
+      });
+    }
+  };
+
   const create = useMutation({
     mutationFn: async () => {
-      if (!user) throw new Error("Sign in to share");
-      const t = title.trim(); const c = content.trim();
-      if (!t) throw new Error("Add a title");
-      if (t.length > 120) throw new Error("Title too long (max 120)");
-      if (!c && !imageFile) throw new Error("Write something or attach an image");
-
-      let image_url: string | null = null;
-      if (imageFile && category === ART_MEDIA_ID) {
-        const ext = imageFile.name.split(".").pop()?.toLowerCase() || "png";
-        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("post-images")
-          .upload(path, imageFile, { contentType: imageFile.type });
-        if (upErr) throw upErr;
-        const { data: pub } = supabase.storage.from("post-images").getPublicUrl(path);
-        image_url = pub.publicUrl;
+      const combined = `${title}\n\n${content}`;
+      // 1) Local keyword sanity check
+      if (isMean(combined)) {
+        setFlagged({ reason: "harsh language", tag: "post" });
+        throw new Error("__flagged__");
       }
-
-      const { error } = await supabase.from("posts").insert({
-        user_id: user.id, title: t, content: c, category, image_url,
-      });
-      if (error) throw error;
+      // 2) AI moderation
+      const r = await moderate({ data: { text: combined, kind: "post" } });
+      if (r.flagged) {
+        setFlagged({ reason: r.reason ?? "policy violation", tag: "post" });
+        throw new Error("__flagged__");
+      }
+      await doInsert(false);
     },
     onSuccess: () => {
       toast.success("Posted anonymously ✦");
@@ -71,6 +99,19 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
       setImageFile(null); setImagePreview(null);
       qc.invalidateQueries({ queryKey: ["posts"] });
       qc.invalidateQueries({ queryKey: ["my-posts"] });
+      onClose();
+    },
+    onError: (e: any) => { if (e.message !== "__flagged__") toast.error(e.message); },
+  });
+
+  const overrideAndPost = useMutation({
+    mutationFn: async () => { await doInsert(true); },
+    onSuccess: () => {
+      toast.success("Posted — admin will review");
+      setTitle(""); setContent(""); setCategory("thoughts");
+      setImageFile(null); setImagePreview(null);
+      setFlagged(null);
+      qc.invalidateQueries({ queryKey: ["posts"] });
       onClose();
     },
     onError: (e: any) => toast.error(e.message),
@@ -162,6 +203,13 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
           </form>
         )}
       </div>
+      <ModerationWarning
+        open={!!flagged}
+        flagged={flagged}
+        busy={overrideAndPost.isPending}
+        onCancel={() => setFlagged(null)}
+        onConfirm={() => overrideAndPost.mutate()}
+      />
     </div>
   );
 }
