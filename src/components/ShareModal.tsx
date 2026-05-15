@@ -203,6 +203,13 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
           </form>
         )}
       </div>
+      <ModerationWarning
+        open={!!flagged}
+        flagged={flagged}
+        busy={overrideAndPost.isPending}
+        onCancel={() => setFlagged(null)}
+        onConfirm={() => overrideAndPost.mutate()}
+      />
     </div>
   );
 }
