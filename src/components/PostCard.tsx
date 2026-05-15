@@ -110,7 +110,7 @@ export function PostCard({ post }: { post: PostRow }) {
     if (error) { toast.error(error.message); return; }
     if (override && inserted) {
       await supabase.rpc("flag_for_review", {
-        _post_id: null, _comment_id: inserted.id, _reason: flagged?.reason ?? "user override",
+        _post_id: null as any, _comment_id: inserted.id, _reason: flagged?.reason ?? "user override",
       });
     }
     setComment("");
@@ -137,7 +137,7 @@ export function PostCard({ post }: { post: PostRow }) {
   const adminDelete = useMutation({
     mutationFn: async (reason: string) => {
       const { error } = await supabase.rpc("admin_remove_with_reason", {
-        _post_id: post.id, _comment_id: null, _reason: reason,
+        _post_id: post.id, _comment_id: null as any, _reason: reason,
       });
       if (error) throw error;
     },
@@ -407,7 +407,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
   const adminDel = useMutation({
     mutationFn: async (reason: string) => {
       const { error } = await supabase.rpc("admin_remove_with_reason", {
-        _post_id: null, _comment_id: comment.id, _reason: reason,
+        _post_id: null as any, _comment_id: comment.id, _reason: reason,
       });
       if (error) throw error;
     },
