@@ -117,6 +117,8 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
     onError: (e: any) => toast.error(e.message),
   });
 
+  if (!open) return null;
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4 bg-black/70 backdrop-blur-sm">
       <div className="card-soft w-full max-w-lg relative max-h-[90vh] overflow-y-auto">
