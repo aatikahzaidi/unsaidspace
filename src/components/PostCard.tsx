@@ -467,7 +467,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
             />
             <div className="flex gap-2 justify-end">
               <button onClick={() => { setEditing(false); setText(comment.content); }} className="text-xs text-muted-foreground">Cancel</button>
-              <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="text-xs text-primary font-semibold">Save</button>
+              <button onClick={() => submitEdit(text.trim())} className="text-xs text-primary font-semibold">Save</button>
             </div>
           </div>
         ) : (
