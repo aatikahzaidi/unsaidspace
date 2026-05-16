@@ -263,7 +263,7 @@ export function PostCard({ post }: { post: PostRow }) {
           />
           <div className="flex justify-end gap-2">
             <button onClick={() => setEditing(false)} className="btn-ghost">Cancel</button>
-            <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="btn-primary disabled:opacity-50">
+            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim())} className="btn-primary disabled:opacity-50">
               <Check size={16} className="inline -mt-0.5 mr-1" /> Save
             </button>
           </div>
