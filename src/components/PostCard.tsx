@@ -373,15 +373,21 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
   const canEdit = isCommentAuthor;
   const edited = isEdited(comment.created_at, comment.updated_at);
 
-  const { data: likes = [] } = useQuery({
-    queryKey: ["likes", "comment", comment.id],
+  const callEditCommentFn = useServerFn(editComment);
+  const [pendingEditTxt, setPendingEditTxt] = useState<string | null>(null);
+  const [editFlagged, setEditFlagged] = useState<{ reason: string; tag?: string } | null>(null);
+
+  const { data: likeInfo = { cnt: 0, liked: false } } = useQuery({
+    queryKey: ["likes", "comment", comment.id, user?.id ?? "anon"],
     queryFn: async () => {
-      const { data } = await supabase.from("likes").select("user_id").eq("comment_id", comment.id);
-      return data ?? [];
+      const { data } = await supabase.rpc("like_summary", { _post_id: null as any, _comment_id: comment.id });
+      const row = Array.isArray(data) ? data[0] : data;
+      return { cnt: (row?.cnt as number) ?? 0, liked: !!row?.liked };
     },
   });
 
-  const liked = !!user && likes.some((l: any) => l.user_id === user.id);
+  const liked = likeInfo.liked;
+  const likesCount = likeInfo.cnt;
   const toggle = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sign in to react");
