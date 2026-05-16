@@ -8,7 +8,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ReasonModal } from "@/components/ReasonModal";
 import { ModerationWarning } from "@/components/ModerationWarning";
 import { useServerFn } from "@tanstack/react-start";
-import { moderateText } from "@/lib/moderation.functions";
+import { createComment } from "@/lib/posts.functions";
 import { Heart, MessageCircle, Send, Trash2, Pin, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -36,7 +36,7 @@ export function PostCard({ post }: { post: PostRow }) {
   const qc = useQueryClient();
   const categories = useCategories();
   const cat = catMeta(categories, post.category);
-  const moderate = useServerFn(moderateText);
+  const callCreateComment = useServerFn(createComment);
 
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
@@ -94,24 +94,18 @@ export function PostCard({ post }: { post: PostRow }) {
       setFlagged({ reason: "harsh language", tag: "comment" });
       return;
     }
-    if (!override) {
-      const r = await moderate({ data: { text, kind: "comment" } });
-      if (r.flagged) {
+    try {
+      const res = await callCreateComment({
+        data: { post_id: post.id, content: text, override },
+      });
+      if (!res.ok) {
         setPendingComment(text);
-        setFlagged({ reason: r.reason ?? "policy violation", tag: "comment" });
+        setFlagged({ reason: res.reason ?? "policy violation", tag: "comment" });
         return;
       }
-    }
-    const { data: inserted, error } = await supabase
-      .from("comments")
-      .insert({ post_id: post.id, user_id: user.id, content: text })
-      .select("id")
-      .single();
-    if (error) { toast.error(error.message); return; }
-    if (override && inserted) {
-      await supabase.rpc("flag_for_review", {
-        _post_id: null as any, _comment_id: inserted.id, _reason: flagged?.reason ?? "user override",
-      });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not send");
+      return;
     }
     setComment("");
     setPendingComment(null);
