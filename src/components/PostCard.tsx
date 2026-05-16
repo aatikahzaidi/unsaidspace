@@ -8,7 +8,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ReasonModal } from "@/components/ReasonModal";
 import { ModerationWarning } from "@/components/ModerationWarning";
 import { useServerFn } from "@tanstack/react-start";
-import { moderateText } from "@/lib/moderation.functions";
+import { createComment } from "@/lib/posts.functions";
 import { Heart, MessageCircle, Send, Trash2, Pin, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
