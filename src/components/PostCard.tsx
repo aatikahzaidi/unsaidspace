@@ -429,19 +429,24 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
     onError: (e: any) => toast.error(e.message),
   });
 
-  const saveEdit = useMutation({
-    mutationFn: async () => {
-      const t = text.trim();
-      if (!t) throw new Error("Empty");
-      const { error } = await supabase.from("comments").update({ content: t }).eq("id", comment.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setEditing(false);
-      qc.invalidateQueries({ queryKey: ["comments", postId] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const submitEdit = async (content: string, override = false) => {
+    if (!content) { toast.error("Empty"); return; }
+    try {
+      const res = await callEditCommentFn({ data: { comment_id: comment.id, content, override } });
+      if (!res.ok) {
+        setPendingEditTxt(content);
+        setEditFlagged({ reason: res.reason ?? "policy violation", tag: "comment" });
+        return;
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+      return;
+    }
+    setEditing(false);
+    setPendingEditTxt(null);
+    setEditFlagged(null);
+    qc.invalidateQueries({ queryKey: ["comments", postId] });
+  };
 
   const handleDeleteClick = () => {
     if (isAdmin && !isCommentAuthor) setAdminReason(true);
