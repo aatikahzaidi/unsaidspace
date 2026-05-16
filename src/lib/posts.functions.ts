@@ -68,6 +68,61 @@ export const createPost = createServerFn({ method: "POST" })
     return { ok: true as const, id: row as unknown as string };
   });
 
+const EditPostInput = z.object({
+  post_id: z.string().uuid(),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().max(20000).default(""),
+  override: z.boolean().optional(),
+});
+
+export const editPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => EditPostInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const combined = `${data.title}\n\n${data.content}`;
+    if (!data.override) {
+      if (isMean(combined)) return { ok: false as const, flagged: true, reason: "harsh language" };
+      const r = await aiModerate(combined, "post");
+      if (r.flagged) return { ok: false as const, flagged: true, reason: r.reason ?? "policy violation" };
+    }
+    const { error } = await supabase.rpc("edit_post", {
+      _post_id: data.post_id,
+      _title: data.title,
+      _content: data.content,
+      _override: !!data.override,
+      _override_reason: (data.override ? "user override after warning" : null) as any,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+const EditCommentInput = z.object({
+  comment_id: z.string().uuid(),
+  content: z.string().trim().min(1).max(5000),
+  override: z.boolean().optional(),
+});
+
+export const editComment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => EditCommentInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    if (!data.override) {
+      if (isMean(data.content)) return { ok: false as const, flagged: true, reason: "harsh language" };
+      const r = await aiModerate(data.content, "comment");
+      if (r.flagged) return { ok: false as const, flagged: true, reason: r.reason ?? "policy violation" };
+    }
+    const { error } = await supabase.rpc("edit_comment", {
+      _comment_id: data.comment_id,
+      _content: data.content,
+      _override: !!data.override,
+      _override_reason: (data.override ? "user override after warning" : null) as any,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
 const CommentInput = z.object({
   post_id: z.string().uuid(),
   content: z.string().trim().min(1).max(5000),
