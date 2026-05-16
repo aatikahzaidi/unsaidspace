@@ -49,16 +49,18 @@ export function PostCard({ post }: { post: PostRow }) {
   const [editContent, setEditContent] = useState(post.content);
   const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
   const [pendingComment, setPendingComment] = useState<string | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string } | null>(null);
 
   const isOwner = !!user && user.id === post.user_id;
   const canDeletePost = isOwner || isAdmin;
   const canEditPost = isOwner || isAdmin;
 
-  const { data: likes = [] } = useQuery({
-    queryKey: ["likes", "post", post.id],
+  const { data: likeInfo = { cnt: 0, liked: false } } = useQuery({
+    queryKey: ["likes", "post", post.id, user?.id ?? "anon"],
     queryFn: async () => {
-      const { data } = await supabase.from("likes").select("user_id").eq("post_id", post.id);
-      return data ?? [];
+      const { data } = await supabase.rpc("like_summary", { _post_id: post.id, _comment_id: null as any });
+      const row = Array.isArray(data) ? data[0] : data;
+      return { cnt: (row?.cnt as number) ?? 0, liked: !!row?.liked };
     },
   });
 
