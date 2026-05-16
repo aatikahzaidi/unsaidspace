@@ -57,10 +57,10 @@ function Stats() {
   const { data } = useQuery({
     queryKey: ["admin-stats", cats.map((c) => c.id).join(",")],
     queryFn: async () => {
-      const [posts, comments, likes, users] = await Promise.all([
+      const [posts, comments, likesTotal, users] = await Promise.all([
         supabase.from("posts").select("*", { count: "exact", head: true }),
         supabase.from("comments").select("*", { count: "exact", head: true }),
-        supabase.from("likes").select("*", { count: "exact", head: true }),
+        supabase.rpc("total_likes"),
         supabase.from("user_roles").select("*", { count: "exact", head: true }),
       ]);
       const perCat: Record<string, number> = {};
@@ -71,7 +71,7 @@ function Stats() {
       return {
         posts: posts.count ?? 0,
         comments: comments.count ?? 0,
-        likes: likes.count ?? 0,
+        likes: (likesTotal.data as unknown as number) ?? 0,
         users: users.count ?? 0,
         perCat,
       };
