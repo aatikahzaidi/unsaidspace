@@ -347,10 +347,13 @@ export function PostCard({ post }: { post: PostRow }) {
         onConfirm={(reason) => adminDelete.mutate(reason)}
       />
       <ModerationWarning
-        open={!!flagged && !!pendingComment}
+        open={!!flagged && (!!pendingComment || !!pendingEdit)}
         flagged={flagged}
-        onCancel={() => { setFlagged(null); setPendingComment(null); }}
-        onConfirm={() => { if (pendingComment) submitComment(pendingComment, true); }}
+        onCancel={() => { setFlagged(null); setPendingComment(null); setPendingEdit(null); }}
+        onConfirm={() => {
+          if (pendingComment) submitComment(pendingComment, true);
+          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, true);
+        }}
       />
     </article>
   );
