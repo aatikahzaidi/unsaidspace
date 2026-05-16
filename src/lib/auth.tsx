@@ -30,13 +30,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const uid = session?.user?.id;
     if (!uid) { setIsAdmin(false); return; }
-    supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", uid)
-      .eq("role", "admin")
-      .maybeSingle()
-      .then(({ data }) => setIsAdmin(!!data));
+    let cancelled = false;
+    (async () => {
+      // Prefer the SECURITY DEFINER has_role RPC — bypasses any RLS edge cases on user_roles.
+      const { data, error } = await supabase.rpc("has_role", { _user_id: uid, _role: "admin" });
+      if (cancelled) return;
+      if (error) {
+        console.error("has_role check failed, falling back to direct query:", error);
+        const { data: row, error: e2 } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", uid)
+          .eq("role", "admin")
+          .maybeSingle();
+        if (e2) console.error("user_roles query failed:", e2);
+        if (!cancelled) setIsAdmin(!!row);
+        return;
+      }
+      setIsAdmin(!!data);
+    })();
+    return () => { cancelled = true; };
   }, [session?.user?.id]);
 
   return (
