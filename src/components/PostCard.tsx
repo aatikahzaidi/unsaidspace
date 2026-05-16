@@ -37,6 +37,8 @@ export function PostCard({ post }: { post: PostRow }) {
   const categories = useCategories();
   const cat = catMeta(categories, post.category);
   const callCreateComment = useServerFn(createComment);
+  const callEditPost = useServerFn(editPost);
+  const callEditComment = useServerFn(editComment);
 
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
