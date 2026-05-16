@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const Input = z.object({
   text: z.string().min(1).max(20000),
@@ -15,6 +16,7 @@ Respond with ONLY a JSON object: {"flagged": boolean, "reason": string}.
 "reason" is a short 2-4 word category (e.g. "hate speech", "harassment", "threats"). If not flagged, reason is "".`;
 
 export const moderateText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => Input.parse(input))
   .handler(async ({ data }): Promise<Result> => {
     const apiKey = process.env.LOVABLE_API_KEY;
