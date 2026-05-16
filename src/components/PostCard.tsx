@@ -291,7 +291,7 @@ export function PostCard({ post }: { post: PostRow }) {
           }`}
         >
           <Heart size={16} fill={liked ? "currentColor" : "none"} />
-          <span className="text-sm">{likes.length}</span>
+          <span className="text-sm">{likesCount}</span>
         </button>
         <button
           onClick={() => setOpen((o) => !o)}
