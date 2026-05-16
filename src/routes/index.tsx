@@ -100,7 +100,11 @@ function Index() {
       <footer className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-muted-foreground">
         <HeartDoodle className="w-6 h-6 mx-auto text-[var(--pink)]" />
         <p className="mt-2">Unsaid · An Initiative by Aatikah · made with care</p>
-        <p className="mt-1"><Link to="/privacy" className="hover:text-foreground underline-offset-4 hover:underline">Privacy Policy</Link></p>
+        <p className="mt-1 space-x-2">
+          <Link to="/privacy" className="hover:text-foreground underline-offset-4 hover:underline">Privacy Policy</Link>
+          <span>·</span>
+          <Link to="/terms" className="hover:text-foreground underline-offset-4 hover:underline">Terms of Service</Link>
+        </p>
       </footer>
     </main>
   );
