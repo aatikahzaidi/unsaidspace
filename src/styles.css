@@ -33,7 +33,7 @@
   --color-mint: var(--mint);
   --color-lilac: var(--lilac);
   --color-peach: var(--peach);
-  --font-display: "Caveat", "Comic Sans MS", cursive;
+  --font-display: "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Marker Felt", cursive;
 }
 
 :root {
