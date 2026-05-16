@@ -75,7 +75,8 @@ export function PostCard({ post }: { post: PostRow }) {
     enabled: open,
   });
 
-  const liked = !!user && likes.some((l: any) => l.user_id === user.id);
+  const liked = likeInfo.liked;
+  const likesCount = likeInfo.cnt;
 
   const toggleLike = useMutation({
     mutationFn: async () => {
