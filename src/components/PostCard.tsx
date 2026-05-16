@@ -485,7 +485,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
           onClick={() => toggle.mutate()}
           className={`flex items-center gap-1 text-xs ${liked ? "text-[var(--pink)]" : "text-muted-foreground hover:text-foreground"}`}
         >
-          <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likes.length}
+          <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likesCount}
         </button>
         {canEdit && !editing && (
           <button
