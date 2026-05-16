@@ -148,24 +148,26 @@ export function PostCard({ post }: { post: PostRow }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const saveEdit = useMutation({
-    mutationFn: async () => {
-      const t = editTitle.trim(); const c = editContent.trim();
-      if (!t) throw new Error("Title can't be empty");
-      const { error } = await supabase
-        .from("posts")
-        .update({ title: t, content: c })
-        .eq("id", post.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setEditing(false);
-      toast.success("Updated");
-      qc.invalidateQueries({ queryKey: ["posts"] });
-      qc.invalidateQueries({ queryKey: ["my-posts"] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const submitEdit = async (title: string, content: string, override = false) => {
+    if (!title) { toast.error("Title can't be empty"); return; }
+    try {
+      const res = await callEditPost({ data: { post_id: post.id, title, content, override } });
+      if (!res.ok) {
+        setPendingEdit({ title, content });
+        setFlagged({ reason: res.reason ?? "policy violation", tag: "post" });
+        return;
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+      return;
+    }
+    setEditing(false);
+    setPendingEdit(null);
+    setFlagged(null);
+    toast.success(override ? "Updated — admin will review" : "Updated");
+    qc.invalidateQueries({ queryKey: ["posts"] });
+    qc.invalidateQueries({ queryKey: ["my-posts"] });
+  };
 
   const togglePin = useMutation({
     mutationFn: async () => {
