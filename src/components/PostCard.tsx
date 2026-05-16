@@ -8,7 +8,7 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import { ReasonModal } from "@/components/ReasonModal";
 import { ModerationWarning } from "@/components/ModerationWarning";
 import { useServerFn } from "@tanstack/react-start";
-import { createComment } from "@/lib/posts.functions";
+import { createComment, editPost, editComment } from "@/lib/posts.functions";
 import { Heart, MessageCircle, Send, Trash2, Pin, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -37,6 +37,8 @@ export function PostCard({ post }: { post: PostRow }) {
   const categories = useCategories();
   const cat = catMeta(categories, post.category);
   const callCreateComment = useServerFn(createComment);
+  const callEditPost = useServerFn(editPost);
+  const callEditComment = useServerFn(editComment);
 
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
@@ -47,16 +49,18 @@ export function PostCard({ post }: { post: PostRow }) {
   const [editContent, setEditContent] = useState(post.content);
   const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
   const [pendingComment, setPendingComment] = useState<string | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string } | null>(null);
 
   const isOwner = !!user && user.id === post.user_id;
   const canDeletePost = isOwner || isAdmin;
   const canEditPost = isOwner || isAdmin;
 
-  const { data: likes = [] } = useQuery({
-    queryKey: ["likes", "post", post.id],
+  const { data: likeInfo = { cnt: 0, liked: false } } = useQuery({
+    queryKey: ["likes", "post", post.id, user?.id ?? "anon"],
     queryFn: async () => {
-      const { data } = await supabase.from("likes").select("user_id").eq("post_id", post.id);
-      return data ?? [];
+      const { data } = await supabase.rpc("like_summary", { _post_id: post.id, _comment_id: null as any });
+      const row = Array.isArray(data) ? data[0] : data;
+      return { cnt: (row?.cnt as number) ?? 0, liked: !!row?.liked };
     },
   });
 
@@ -71,7 +75,8 @@ export function PostCard({ post }: { post: PostRow }) {
     enabled: open,
   });
 
-  const liked = !!user && likes.some((l: any) => l.user_id === user.id);
+  const liked = likeInfo.liked;
+  const likesCount = likeInfo.cnt;
 
   const toggleLike = useMutation({
     mutationFn: async () => {
@@ -143,24 +148,26 @@ export function PostCard({ post }: { post: PostRow }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const saveEdit = useMutation({
-    mutationFn: async () => {
-      const t = editTitle.trim(); const c = editContent.trim();
-      if (!t) throw new Error("Title can't be empty");
-      const { error } = await supabase
-        .from("posts")
-        .update({ title: t, content: c })
-        .eq("id", post.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setEditing(false);
-      toast.success("Updated");
-      qc.invalidateQueries({ queryKey: ["posts"] });
-      qc.invalidateQueries({ queryKey: ["my-posts"] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const submitEdit = async (title: string, content: string, override = false) => {
+    if (!title) { toast.error("Title can't be empty"); return; }
+    try {
+      const res = await callEditPost({ data: { post_id: post.id, title, content, override } });
+      if (!res.ok) {
+        setPendingEdit({ title, content });
+        setFlagged({ reason: res.reason ?? "policy violation", tag: "post" });
+        return;
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+      return;
+    }
+    setEditing(false);
+    setPendingEdit(null);
+    setFlagged(null);
+    toast.success(override ? "Updated — admin will review" : "Updated");
+    qc.invalidateQueries({ queryKey: ["posts"] });
+    qc.invalidateQueries({ queryKey: ["my-posts"] });
+  };
 
   const togglePin = useMutation({
     mutationFn: async () => {
@@ -256,7 +263,7 @@ export function PostCard({ post }: { post: PostRow }) {
           />
           <div className="flex justify-end gap-2">
             <button onClick={() => setEditing(false)} className="btn-ghost">Cancel</button>
-            <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="btn-primary disabled:opacity-50">
+            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim())} className="btn-primary disabled:opacity-50">
               <Check size={16} className="inline -mt-0.5 mr-1" /> Save
             </button>
           </div>
@@ -286,7 +293,7 @@ export function PostCard({ post }: { post: PostRow }) {
           }`}
         >
           <Heart size={16} fill={liked ? "currentColor" : "none"} />
-          <span className="text-sm">{likes.length}</span>
+          <span className="text-sm">{likesCount}</span>
         </button>
         <button
           onClick={() => setOpen((o) => !o)}
@@ -340,10 +347,13 @@ export function PostCard({ post }: { post: PostRow }) {
         onConfirm={(reason) => adminDelete.mutate(reason)}
       />
       <ModerationWarning
-        open={!!flagged && !!pendingComment}
+        open={!!flagged && (!!pendingComment || !!pendingEdit)}
         flagged={flagged}
-        onCancel={() => { setFlagged(null); setPendingComment(null); }}
-        onConfirm={() => { if (pendingComment) submitComment(pendingComment, true); }}
+        onCancel={() => { setFlagged(null); setPendingComment(null); setPendingEdit(null); }}
+        onConfirm={() => {
+          if (pendingComment) submitComment(pendingComment, true);
+          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, true);
+        }}
       />
     </article>
   );
@@ -363,15 +373,21 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
   const canEdit = isCommentAuthor;
   const edited = isEdited(comment.created_at, comment.updated_at);
 
-  const { data: likes = [] } = useQuery({
-    queryKey: ["likes", "comment", comment.id],
+  const callEditCommentFn = useServerFn(editComment);
+  const [pendingEditTxt, setPendingEditTxt] = useState<string | null>(null);
+  const [editFlagged, setEditFlagged] = useState<{ reason: string; tag?: string } | null>(null);
+
+  const { data: likeInfo = { cnt: 0, liked: false } } = useQuery({
+    queryKey: ["likes", "comment", comment.id, user?.id ?? "anon"],
     queryFn: async () => {
-      const { data } = await supabase.from("likes").select("user_id").eq("comment_id", comment.id);
-      return data ?? [];
+      const { data } = await supabase.rpc("like_summary", { _post_id: null as any, _comment_id: comment.id });
+      const row = Array.isArray(data) ? data[0] : data;
+      return { cnt: (row?.cnt as number) ?? 0, liked: !!row?.liked };
     },
   });
 
-  const liked = !!user && likes.some((l: any) => l.user_id === user.id);
+  const liked = likeInfo.liked;
+  const likesCount = likeInfo.cnt;
   const toggle = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sign in to react");
@@ -413,19 +429,24 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
     onError: (e: any) => toast.error(e.message),
   });
 
-  const saveEdit = useMutation({
-    mutationFn: async () => {
-      const t = text.trim();
-      if (!t) throw new Error("Empty");
-      const { error } = await supabase.from("comments").update({ content: t }).eq("id", comment.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      setEditing(false);
-      qc.invalidateQueries({ queryKey: ["comments", postId] });
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
+  const submitEdit = async (content: string, override = false) => {
+    if (!content) { toast.error("Empty"); return; }
+    try {
+      const res = await callEditCommentFn({ data: { comment_id: comment.id, content, override } });
+      if (!res.ok) {
+        setPendingEditTxt(content);
+        setEditFlagged({ reason: res.reason ?? "policy violation", tag: "comment" });
+        return;
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+      return;
+    }
+    setEditing(false);
+    setPendingEditTxt(null);
+    setEditFlagged(null);
+    qc.invalidateQueries({ queryKey: ["comments", postId] });
+  };
 
   const handleDeleteClick = () => {
     if (isAdmin && !isCommentAuthor) setAdminReason(true);
@@ -446,7 +467,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
             />
             <div className="flex gap-2 justify-end">
               <button onClick={() => { setEditing(false); setText(comment.content); }} className="text-xs text-muted-foreground">Cancel</button>
-              <button onClick={() => saveEdit.mutate()} disabled={saveEdit.isPending} className="text-xs text-primary font-semibold">Save</button>
+              <button onClick={() => submitEdit(text.trim())} className="text-xs text-primary font-semibold">Save</button>
             </div>
           </div>
         ) : (
@@ -464,7 +485,7 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
           onClick={() => toggle.mutate()}
           className={`flex items-center gap-1 text-xs ${liked ? "text-[var(--pink)]" : "text-muted-foreground hover:text-foreground"}`}
         >
-          <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likes.length}
+          <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likesCount}
         </button>
         {canEdit && !editing && (
           <button
@@ -496,6 +517,12 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
         busy={adminDel.isPending}
         onCancel={() => setAdminReason(false)}
         onConfirm={(reason) => adminDel.mutate(reason)}
+      />
+      <ModerationWarning
+        open={!!editFlagged && !!pendingEditTxt}
+        flagged={editFlagged}
+        onCancel={() => { setEditFlagged(null); setPendingEditTxt(null); }}
+        onConfirm={() => { if (pendingEditTxt) submitEdit(pendingEditTxt, true); }}
       />
     </div>
   );

@@ -315,6 +315,25 @@ export type Database = {
         }
         Returns: string
       }
+      edit_comment: {
+        Args: {
+          _comment_id: string
+          _content: string
+          _override: boolean
+          _override_reason: string
+        }
+        Returns: undefined
+      }
+      edit_post: {
+        Args: {
+          _content: string
+          _override: boolean
+          _override_reason: string
+          _post_id: string
+          _title: string
+        }
+        Returns: undefined
+      }
       flag_for_review: {
         Args: { _comment_id: string; _post_id: string; _reason: string }
         Returns: undefined
@@ -326,6 +345,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      like_summary: {
+        Args: { _comment_id: string; _post_id: string }
+        Returns: {
+          cnt: number
+          liked: boolean
+        }[]
+      }
+      total_likes: { Args: never; Returns: number }
     }
     Enums: {
       app_role: "admin" | "user"
