@@ -60,9 +60,9 @@ export const createPost = createServerFn({ method: "POST" })
       _title: data.title,
       _content: data.content,
       _category: data.category,
-      _image_url: data.image_url ?? null,
+      _image_url: (data.image_url ?? null) as any,
       _override: !!data.override,
-      _override_reason: data.override ? "user override after warning" : null,
+      _override_reason: (data.override ? "user override after warning" : null) as any,
     });
     if (error) throw new Error(error.message);
     return { ok: true as const, id: row as unknown as string };
