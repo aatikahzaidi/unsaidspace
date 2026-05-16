@@ -295,6 +295,26 @@ export type Database = {
         Args: { _comment_id: string; _post_id: string; _reason: string }
         Returns: undefined
       }
+      create_comment: {
+        Args: {
+          _content: string
+          _override: boolean
+          _override_reason: string
+          _post_id: string
+        }
+        Returns: string
+      }
+      create_post: {
+        Args: {
+          _category: string
+          _content: string
+          _image_url: string
+          _override: boolean
+          _override_reason: string
+          _title: string
+        }
+        Returns: string
+      }
       flag_for_review: {
         Args: { _comment_id: string; _post_id: string; _reason: string }
         Returns: undefined
