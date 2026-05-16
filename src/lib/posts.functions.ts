@@ -90,7 +90,7 @@ export const createComment = createServerFn({ method: "POST" })
       _post_id: data.post_id,
       _content: data.content,
       _override: !!data.override,
-      _override_reason: data.override ? "user override after warning" : null,
+      _override_reason: (data.override ? "user override after warning" : null) as any,
     });
     if (error) throw new Error(error.message);
     return { ok: true as const, id: row as unknown as string };
