@@ -36,7 +36,7 @@ export function PostCard({ post }: { post: PostRow }) {
   const qc = useQueryClient();
   const categories = useCategories();
   const cat = catMeta(categories, post.category);
-  const moderate = useServerFn(moderateText);
+  const callCreateComment = useServerFn(createComment);
 
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState("");
