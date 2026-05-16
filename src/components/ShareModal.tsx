@@ -6,7 +6,7 @@ import { useCategories, ART_MEDIA_ID } from "@/lib/categories";
 import { isMean } from "@/lib/kindness";
 import { ModerationWarning } from "@/components/ModerationWarning";
 import { useServerFn } from "@tanstack/react-start";
-import { moderateText } from "@/lib/moderation.functions";
+import { createPost } from "@/lib/posts.functions";
 import { X, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
