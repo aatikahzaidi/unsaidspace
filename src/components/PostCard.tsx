@@ -518,6 +518,12 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
         onCancel={() => setAdminReason(false)}
         onConfirm={(reason) => adminDel.mutate(reason)}
       />
+      <ModerationWarning
+        open={!!editFlagged && !!pendingEditTxt}
+        flagged={editFlagged}
+        onCancel={() => { setEditFlagged(null); setPendingEditTxt(null); }}
+        onConfirm={() => { if (pendingEditTxt) submitEdit(pendingEditTxt, true); }}
+      />
     </div>
   );
 }
