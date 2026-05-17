@@ -15,9 +15,9 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminPage() {
-  const { user, loading, isAdmin } = useAuth();
+  const { user, loading, roleLoading, isAdmin } = useAuth();
 
-  if (loading) return <main className="px-4 py-20 text-center text-muted-foreground">…</main>;
+  if (loading || roleLoading) return <main className="px-4 py-20 text-center text-muted-foreground">…</main>;
 
   if (!user) {
     return (
