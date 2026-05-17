@@ -6,14 +6,22 @@ type AuthCtx = {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  roleLoading: boolean;
   isAdmin: boolean;
 };
 
-const Ctx = createContext<AuthCtx>({ user: null, session: null, loading: true, isAdmin: false });
+const Ctx = createContext<AuthCtx>({
+  user: null,
+  session: null,
+  loading: true,
+  roleLoading: true,
+  isAdmin: false,
+});
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -29,13 +37,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const uid = session?.user?.id;
-    if (!uid) { setIsAdmin(false); return; }
+    if (!uid) {
+      setIsAdmin(false);
+      setRoleLoading(false);
+      return;
+    }
     let cancelled = false;
+    setRoleLoading(true);
     (async () => {
-      // Prefer the SECURITY DEFINER has_role RPC — bypasses any RLS edge cases on user_roles.
-      const { data, error } = await supabase.rpc("has_role", { _user_id: uid, _role: "admin" });
-      if (cancelled) return;
-      if (error) {
+      try {
+        // Prefer the SECURITY DEFINER has_role RPC — bypasses any RLS edge cases on user_roles.
+        const { data, error } = await supabase.rpc("has_role", { _user_id: uid, _role: "admin" });
+        if (cancelled) return;
+        if (!error) {
+          setIsAdmin(!!data);
+          return;
+        }
         console.error("has_role check failed, falling back to direct query:", error);
         const { data: row, error: e2 } = await supabase
           .from("user_roles")
@@ -45,15 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .maybeSingle();
         if (e2) console.error("user_roles query failed:", e2);
         if (!cancelled) setIsAdmin(!!row);
-        return;
+      } finally {
+        if (!cancelled) setRoleLoading(false);
       }
-      setIsAdmin(!!data);
     })();
     return () => { cancelled = true; };
   }, [session?.user?.id]);
 
   return (
-    <Ctx.Provider value={{ session, user: session?.user ?? null, loading, isAdmin }}>
+    <Ctx.Provider value={{ session, user: session?.user ?? null, loading, roleLoading, isAdmin }}>
       {children}
     </Ctx.Provider>
   );
