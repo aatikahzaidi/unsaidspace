@@ -66,7 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setRoleLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [session?.user?.id]);
 
   return (
