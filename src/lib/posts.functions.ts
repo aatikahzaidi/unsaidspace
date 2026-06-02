@@ -72,6 +72,7 @@ const EditPostInput = z.object({
   post_id: z.string().uuid(),
   title: z.string().trim().min(1).max(200),
   content: z.string().max(20000).default(""),
+  category: z.string().min(1).max(64).optional(),
   override: z.boolean().optional(),
 });
 
@@ -92,6 +93,7 @@ export const editPost = createServerFn({ method: "POST" })
       _content: data.content,
       _override: !!data.override,
       _override_reason: (data.override ? "user override after warning" : null) as any,
+      _category: (data.category ?? null) as any,
     });
     if (error) throw new Error(error.message);
     return { ok: true as const };
@@ -126,6 +128,7 @@ export const editComment = createServerFn({ method: "POST" })
 const CommentInput = z.object({
   post_id: z.string().uuid(),
   content: z.string().trim().min(1).max(5000),
+  parent_comment_id: z.string().uuid().nullable().optional(),
   override: z.boolean().optional(),
 });
 
@@ -146,6 +149,7 @@ export const createComment = createServerFn({ method: "POST" })
       _content: data.content,
       _override: !!data.override,
       _override_reason: (data.override ? "user override after warning" : null) as any,
+      _parent_comment_id: (data.parent_comment_id ?? null) as any,
     });
     if (error) throw new Error(error.message);
     return { ok: true as const, id: row as unknown as string };

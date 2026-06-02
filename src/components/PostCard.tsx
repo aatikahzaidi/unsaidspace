@@ -31,7 +31,25 @@ function isEdited(created: string, updated?: string | null) {
   return new Date(updated).getTime() - new Date(created).getTime() > EDIT_GRACE_MS;
 }
 
-export function PostCard({ post }: { post: PostRow }) {
+function wordCount(s: string) {
+  return (s.trim().match(/\S+/g) || []).length;
+}
+function truncateWords(s: string, n: number) {
+  const parts = s.split(/(\s+)/);
+  let count = 0;
+  let out = "";
+  for (const p of parts) {
+    if (/^\s+$/.test(p)) { out += p; continue; }
+    if (count >= n) break;
+    out += p;
+    count++;
+  }
+  return out.trimEnd();
+}
+const WORD_LIMIT = 120;
+const WORD_BUFFER = 20; // only truncate if hiding more than this many words
+
+export function PostCard({ post, defaultOpen = false }: { post: PostRow; defaultOpen?: boolean }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const categories = useCategories();
@@ -40,16 +58,19 @@ export function PostCard({ post }: { post: PostRow }) {
   const callEditPost = useServerFn(editPost);
   const callEditComment = useServerFn(editComment);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [adminReason, setAdminReason] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(post.title);
   const [editContent, setEditContent] = useState(post.content);
+  const [editCategory, setEditCategory] = useState(post.category);
+  const [expanded, setExpanded] = useState(false);
+  const [replyTo, setReplyTo] = useState<{ id: string } | null>(null);
   const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
-  const [pendingComment, setPendingComment] = useState<string | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string } | null>(null);
+  const [pendingComment, setPendingComment] = useState<{ text: string; parentId: string | null } | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string; category: string } | null>(null);
 
   const isOwner = !!user && user.id === post.user_id;
   const canDeletePost = isOwner || isAdmin;
@@ -72,8 +93,9 @@ export function PostCard({ post }: { post: PostRow }) {
         .order("created_at", { ascending: true });
       return data ?? [];
     },
-    enabled: open,
   });
+
+  const commentsCount = comments.length;
 
   const liked = likeInfo.liked;
   const likesCount = likeInfo.cnt;
@@ -91,20 +113,20 @@ export function PostCard({ post }: { post: PostRow }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const submitComment = async (text: string, override = false) => {
+  const submitComment = async (text: string, parentId: string | null = null, override = false) => {
     if (!user) { toast.error("Sign in to comment"); return; }
     if (text.length > 1000) { toast.error("Keep it under 1000 chars"); return; }
     if (!override && isMean(text)) {
-      setPendingComment(text);
+      setPendingComment({ text, parentId });
       setFlagged({ reason: "harsh language", tag: "comment" });
       return;
     }
     try {
       const res = await callCreateComment({
-        data: { post_id: post.id, content: text, override },
+        data: { post_id: post.id, content: text, parent_comment_id: parentId, override },
       });
       if (!res.ok) {
-        setPendingComment(text);
+        setPendingComment({ text, parentId });
         setFlagged({ reason: res.reason ?? "policy violation", tag: "comment" });
         return;
       }
@@ -113,6 +135,7 @@ export function PostCard({ post }: { post: PostRow }) {
       return;
     }
     setComment("");
+    setReplyTo(null);
     setPendingComment(null);
     setFlagged(null);
     qc.invalidateQueries({ queryKey: ["comments", post.id] });
@@ -148,12 +171,12 @@ export function PostCard({ post }: { post: PostRow }) {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const submitEdit = async (title: string, content: string, override = false) => {
+  const submitEdit = async (title: string, content: string, category: string, override = false) => {
     if (!title) { toast.error("Title can't be empty"); return; }
     try {
-      const res = await callEditPost({ data: { post_id: post.id, title, content, override } });
+      const res = await callEditPost({ data: { post_id: post.id, title, content, category, override } });
       if (!res.ok) {
-        setPendingEdit({ title, content });
+        setPendingEdit({ title, content, category });
         setFlagged({ reason: res.reason ?? "policy violation", tag: "post" });
         return;
       }
@@ -228,7 +251,7 @@ export function PostCard({ post }: { post: PostRow }) {
           )}
           {canEditPost && !editing && (
             <button
-              onClick={() => { setEditTitle(post.title); setEditContent(post.content); setEditing(true); }}
+              onClick={() => { setEditTitle(post.title); setEditContent(post.content); setEditCategory(post.category); setEditing(true); }}
               title="Edit post"
               className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition"
             >
@@ -255,6 +278,18 @@ export function PostCard({ post }: { post: PostRow }) {
             maxLength={120}
             className="w-full bg-input border border-border rounded-lg px-3 py-2 text-lg font-semibold focus:outline-none focus:border-primary"
           />
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Category</label>
+            <select
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value)}
+              className="w-full mt-1 bg-input border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary"
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.emoji}  {c.label}</option>
+              ))}
+            </select>
+          </div>
           <textarea
             value={editContent}
             onChange={(e) => setEditContent(e.target.value)}
@@ -263,7 +298,7 @@ export function PostCard({ post }: { post: PostRow }) {
           />
           <div className="flex justify-end gap-2">
             <button onClick={() => setEditing(false)} className="btn-ghost">Cancel</button>
-            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim())} className="btn-primary disabled:opacity-50">
+            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim(), editCategory)} className="btn-primary disabled:opacity-50">
               <Check size={16} className="inline -mt-0.5 mr-1" /> Save
             </button>
           </div>
@@ -271,14 +306,14 @@ export function PostCard({ post }: { post: PostRow }) {
       ) : (
         <>
           <h3 className="text-xl font-semibold leading-snug">{post.title}</h3>
-          <p className="mt-2 whitespace-pre-wrap text-foreground/90">{post.content}</p>
+          <PostBody content={post.content} expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
           {post.image_url && (
             <img
               src={post.image_url}
               alt={post.title}
               className={isArtMedia
-                ? "mt-3 rounded-lg w-full h-auto border border-border"
-                : "mt-3 rounded-lg max-h-[480px] w-auto border border-border"}
+                ? "mt-3 rounded-lg w-full max-w-md sm:max-w-lg h-auto border border-border"
+                : "mt-3 rounded-lg max-h-72 sm:max-h-80 w-auto border border-border"}
               loading="lazy"
             />
           )}
@@ -305,20 +340,29 @@ export function PostCard({ post }: { post: PostRow }) {
 
       {open && (
         <div className="mt-5 border-t border-border pt-4 space-y-3">
-          {comments.map((c: any) => (
-            <CommentItem key={c.id} comment={c} postOwnerId={post.user_id} postId={post.id} />
-          ))}
+          <CommentTree
+            comments={comments}
+            postOwnerId={post.user_id}
+            postId={post.id}
+            onReply={(id) => setReplyTo({ id })}
+          />
           {comments.length === 0 && (
             <p className="text-sm text-muted-foreground italic">Be the first to say something.</p>
           )}
+          {replyTo && (
+            <div className="text-xs text-muted-foreground flex items-center gap-2">
+              Replying to a comment
+              <button onClick={() => setReplyTo(null)} className="text-[var(--pink)] hover:underline">cancel</button>
+            </div>
+          )}
           <form
-            onSubmit={(e) => { e.preventDefault(); const t = comment.trim(); if (t) submitComment(t); }}
+            onSubmit={(e) => { e.preventDefault(); const t = comment.trim(); if (t) submitComment(t, replyTo?.id ?? null); }}
             className="flex gap-2 mt-3"
           >
             <input
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder={user ? "Comment anonymously…" : "Sign in to comment"}
+              placeholder={user ? (replyTo ? "Write your reply…" : "Comment anonymously…") : "Sign in to comment"}
               disabled={!user}
               maxLength={1000}
               className="flex-1 bg-input border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:border-primary"
@@ -351,15 +395,57 @@ export function PostCard({ post }: { post: PostRow }) {
         flagged={flagged}
         onCancel={() => { setFlagged(null); setPendingComment(null); setPendingEdit(null); }}
         onConfirm={() => {
-          if (pendingComment) submitComment(pendingComment, true);
-          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, true);
+          if (pendingComment) submitComment(pendingComment.text, pendingComment.parentId, true);
+          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, pendingEdit.category, true);
         }}
       />
     </article>
   );
 }
 
-function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwnerId: string; postId: string }) {
+function PostBody({ content, expanded, onToggle }: { content: string; expanded: boolean; onToggle: () => void }) {
+  const total = wordCount(content);
+  const shouldTruncate = total > WORD_LIMIT + WORD_BUFFER;
+  if (!shouldTruncate || expanded) {
+    return (
+      <>
+        <p className="mt-2 whitespace-pre-wrap text-foreground/90">{content}</p>
+        {shouldTruncate && (
+          <button onClick={onToggle} className="mt-1 text-sm text-[var(--pink)] hover:underline">Show less</button>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 whitespace-pre-wrap text-foreground/90">
+        {truncateWords(content, WORD_LIMIT)}<span className="text-muted-foreground">… </span>
+      </p>
+      <button onClick={onToggle} className="mt-1 text-sm text-[var(--pink)] hover:underline">Show more</button>
+    </>
+  );
+}
+
+function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any[]; postOwnerId: string; postId: string; onReply: (parentId: string) => void }) {
+  const byParent = new Map<string | null, any[]>();
+  for (const c of comments) {
+    const k = (c.parent_comment_id ?? null) as string | null;
+    if (!byParent.has(k)) byParent.set(k, []);
+    byParent.get(k)!.push(c);
+  }
+  const render = (parentId: string | null, depth: number): React.ReactNode => {
+    const list = byParent.get(parentId) ?? [];
+    return list.map((c) => (
+      <div key={c.id} className={depth > 0 ? "ml-6 border-l border-border pl-3" : ""}>
+        <CommentItem comment={c} postOwnerId={postOwnerId} postId={postId} onReply={() => onReply(c.id)} />
+        {render(c.id, depth + 1)}
+      </div>
+    ));
+  };
+  return <>{render(null, 0)}</>;
+}
+
+function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; postOwnerId: string; postId: string; onReply?: () => void }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -487,6 +573,9 @@ function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwner
         >
           <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likesCount}
         </button>
+        {onReply && !editing && (
+          <button onClick={onReply} title="Reply" className="p-1 rounded text-muted-foreground hover:text-foreground text-xs">Reply</button>
+        )}
         {canEdit && !editing && (
           <button
             onClick={() => setEditing(true)}

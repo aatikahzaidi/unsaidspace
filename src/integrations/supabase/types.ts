@@ -69,6 +69,7 @@ export type Database = {
           flag_reason: string | null
           flagged_for_review: boolean
           id: string
+          parent_comment_id: string | null
           post_id: string
           updated_at: string | null
           user_id: string
@@ -79,6 +80,7 @@ export type Database = {
           flag_reason?: string | null
           flagged_for_review?: boolean
           id?: string
+          parent_comment_id?: string | null
           post_id: string
           updated_at?: string | null
           user_id: string
@@ -89,11 +91,19 @@ export type Database = {
           flag_reason?: string | null
           flagged_for_review?: boolean
           id?: string
+          parent_comment_id?: string | null
           post_id?: string
           updated_at?: string | null
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "comments_parent_comment_id_fkey"
+            columns: ["parent_comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "comments_post_id_fkey"
             columns: ["post_id"]
@@ -243,23 +253,32 @@ export type Database = {
       }
       suggestions: {
         Row: {
+          admin_reply: string | null
+          admin_reply_at: string | null
           content: string
           created_at: string
           id: string
+          reply_read: boolean
           status: string
           user_id: string
         }
         Insert: {
+          admin_reply?: string | null
+          admin_reply_at?: string | null
           content: string
           created_at?: string
           id?: string
+          reply_read?: boolean
           status?: string
           user_id: string
         }
         Update: {
+          admin_reply?: string | null
+          admin_reply_at?: string | null
           content?: string
           created_at?: string
           id?: string
+          reply_read?: boolean
           status?: string
           user_id?: string
         }
@@ -295,15 +314,30 @@ export type Database = {
         Args: { _comment_id: string; _post_id: string; _reason: string }
         Returns: undefined
       }
-      create_comment: {
-        Args: {
-          _content: string
-          _override: boolean
-          _override_reason: string
-          _post_id: string
-        }
-        Returns: string
+      admin_reply_suggestion: {
+        Args: { _id: string; _reply: string }
+        Returns: undefined
       }
+      create_comment:
+        | {
+            Args: {
+              _content: string
+              _override: boolean
+              _override_reason: string
+              _post_id: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _content: string
+              _override: boolean
+              _override_reason: string
+              _parent_comment_id?: string
+              _post_id: string
+            }
+            Returns: string
+          }
       create_post: {
         Args: {
           _category: string
@@ -326,6 +360,7 @@ export type Database = {
       }
       edit_post: {
         Args: {
+          _category?: string
           _content: string
           _override: boolean
           _override_reason: string
@@ -352,6 +387,7 @@ export type Database = {
           liked: boolean
         }[]
       }
+      mark_suggestion_replies_read: { Args: never; Returns: undefined }
       total_likes: { Args: never; Returns: number }
     }
     Enums: {
