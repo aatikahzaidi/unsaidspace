@@ -93,8 +93,9 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
         .order("created_at", { ascending: true });
       return data ?? [];
     },
-    enabled: open,
   });
+
+  const commentsCount = comments.length;
 
   const liked = likeInfo.liked;
   const likesCount = likeInfo.cnt;
