@@ -251,7 +251,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
           )}
           {canEditPost && !editing && (
             <button
-              onClick={() => { setEditTitle(post.title); setEditContent(post.content); setEditing(true); }}
+              onClick={() => { setEditTitle(post.title); setEditContent(post.content); setEditCategory(post.category); setEditing(true); }}
               title="Edit post"
               className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition"
             >
@@ -278,6 +278,18 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
             maxLength={120}
             className="w-full bg-input border border-border rounded-lg px-3 py-2 text-lg font-semibold focus:outline-none focus:border-primary"
           />
+          <div>
+            <label className="text-xs uppercase tracking-wider text-muted-foreground">Category</label>
+            <select
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value)}
+              className="w-full mt-1 bg-input border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary"
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.emoji}  {c.label}</option>
+              ))}
+            </select>
+          </div>
           <textarea
             value={editContent}
             onChange={(e) => setEditContent(e.target.value)}
@@ -286,7 +298,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
           />
           <div className="flex justify-end gap-2">
             <button onClick={() => setEditing(false)} className="btn-ghost">Cancel</button>
-            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim())} className="btn-primary disabled:opacity-50">
+            <button onClick={() => submitEdit(editTitle.trim(), editContent.trim(), editCategory)} className="btn-primary disabled:opacity-50">
               <Check size={16} className="inline -mt-0.5 mr-1" /> Save
             </button>
           </div>
@@ -294,14 +306,14 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
       ) : (
         <>
           <h3 className="text-xl font-semibold leading-snug">{post.title}</h3>
-          <p className="mt-2 whitespace-pre-wrap text-foreground/90">{post.content}</p>
+          <PostBody content={post.content} expanded={expanded} onToggle={() => setExpanded((v) => !v)} />
           {post.image_url && (
             <img
               src={post.image_url}
               alt={post.title}
               className={isArtMedia
-                ? "mt-3 rounded-lg w-full h-auto border border-border"
-                : "mt-3 rounded-lg max-h-[480px] w-auto border border-border"}
+                ? "mt-3 rounded-lg w-full max-w-md sm:max-w-lg h-auto border border-border"
+                : "mt-3 rounded-lg max-h-72 sm:max-h-80 w-auto border border-border"}
               loading="lazy"
             />
           )}
