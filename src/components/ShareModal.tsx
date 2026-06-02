@@ -55,7 +55,7 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
     if (!c && !imageFile) throw new Error("Write something or attach an image");
 
     let image_url: string | null = null;
-    if (imageFile && category === ART_MEDIA_ID) {
+    if (imageFile) {
       const ext = imageFile.name.split(".").pop()?.toLowerCase() || "png";
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage
