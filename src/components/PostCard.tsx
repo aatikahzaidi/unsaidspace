@@ -31,7 +31,25 @@ function isEdited(created: string, updated?: string | null) {
   return new Date(updated).getTime() - new Date(created).getTime() > EDIT_GRACE_MS;
 }
 
-export function PostCard({ post }: { post: PostRow }) {
+function wordCount(s: string) {
+  return (s.trim().match(/\S+/g) || []).length;
+}
+function truncateWords(s: string, n: number) {
+  const parts = s.split(/(\s+)/);
+  let count = 0;
+  let out = "";
+  for (const p of parts) {
+    if (/^\s+$/.test(p)) { out += p; continue; }
+    if (count >= n) break;
+    out += p;
+    count++;
+  }
+  return out.trimEnd();
+}
+const WORD_LIMIT = 120;
+const WORD_BUFFER = 20; // only truncate if hiding more than this many words
+
+export function PostCard({ post, defaultOpen = false }: { post: PostRow; defaultOpen?: boolean }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const categories = useCategories();
@@ -40,16 +58,19 @@ export function PostCard({ post }: { post: PostRow }) {
   const callEditPost = useServerFn(editPost);
   const callEditComment = useServerFn(editComment);
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [comment, setComment] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [adminReason, setAdminReason] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(post.title);
   const [editContent, setEditContent] = useState(post.content);
+  const [editCategory, setEditCategory] = useState(post.category);
+  const [expanded, setExpanded] = useState(false);
+  const [replyTo, setReplyTo] = useState<{ id: string } | null>(null);
   const [flagged, setFlagged] = useState<{ reason: string; tag?: string } | null>(null);
-  const [pendingComment, setPendingComment] = useState<string | null>(null);
-  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string } | null>(null);
+  const [pendingComment, setPendingComment] = useState<{ text: string; parentId: string | null } | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string; category: string } | null>(null);
 
   const isOwner = !!user && user.id === post.user_id;
   const canDeletePost = isOwner || isAdmin;
