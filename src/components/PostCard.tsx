@@ -113,20 +113,20 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
     onError: (e: any) => toast.error(e.message),
   });
 
-  const submitComment = async (text: string, override = false) => {
+  const submitComment = async (text: string, parentId: string | null = null, override = false) => {
     if (!user) { toast.error("Sign in to comment"); return; }
     if (text.length > 1000) { toast.error("Keep it under 1000 chars"); return; }
     if (!override && isMean(text)) {
-      setPendingComment(text);
+      setPendingComment({ text, parentId });
       setFlagged({ reason: "harsh language", tag: "comment" });
       return;
     }
     try {
       const res = await callCreateComment({
-        data: { post_id: post.id, content: text, override },
+        data: { post_id: post.id, content: text, parent_comment_id: parentId, override },
       });
       if (!res.ok) {
-        setPendingComment(text);
+        setPendingComment({ text, parentId });
         setFlagged({ reason: res.reason ?? "policy violation", tag: "comment" });
         return;
       }
@@ -135,6 +135,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
       return;
     }
     setComment("");
+    setReplyTo(null);
     setPendingComment(null);
     setFlagged(null);
     qc.invalidateQueries({ queryKey: ["comments", post.id] });
@@ -170,12 +171,12 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
     onError: (e: any) => toast.error(e.message),
   });
 
-  const submitEdit = async (title: string, content: string, override = false) => {
+  const submitEdit = async (title: string, content: string, category: string, override = false) => {
     if (!title) { toast.error("Title can't be empty"); return; }
     try {
-      const res = await callEditPost({ data: { post_id: post.id, title, content, override } });
+      const res = await callEditPost({ data: { post_id: post.id, title, content, category, override } });
       if (!res.ok) {
-        setPendingEdit({ title, content });
+        setPendingEdit({ title, content, category });
         setFlagged({ reason: res.reason ?? "policy violation", tag: "post" });
         return;
       }
