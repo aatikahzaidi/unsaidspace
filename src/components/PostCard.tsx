@@ -386,8 +386,8 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
         flagged={flagged}
         onCancel={() => { setFlagged(null); setPendingComment(null); setPendingEdit(null); }}
         onConfirm={() => {
-          if (pendingComment) submitComment(pendingComment, true);
-          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, true);
+          if (pendingComment) submitComment(pendingComment.text, pendingComment.parentId, true);
+          else if (pendingEdit) submitEdit(pendingEdit.title, pendingEdit.content, pendingEdit.category, true);
         }}
       />
     </article>
