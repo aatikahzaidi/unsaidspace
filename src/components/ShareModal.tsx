@@ -153,26 +153,29 @@ export function ShareModal({ open, onClose, initialCategory }: { open: boolean; 
               </select>
             </div>
 
-            {category === ART_MEDIA_ID && (
-              <div>
-                <label className="text-xs uppercase tracking-wider text-muted-foreground">Attach an image</label>
-                <label className="mt-1 flex items-center gap-2 cursor-pointer bg-input border border-dashed border-border rounded-lg px-3 py-3 hover:border-primary transition">
-                  <ImagePlus size={18} />
-                  <span className="text-sm text-muted-foreground">
-                    {imageFile ? imageFile.name : "PNG, JPG, JPEG or WEBP"}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/jpg,image/webp"
-                    className="hidden"
-                    onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {imagePreview && (
-                  <img src={imagePreview} alt="preview" className="mt-2 rounded-lg max-h-60 border border-border" />
-                )}
-              </div>
-            )}
+            <div>
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">
+                Attach an image <span className="opacity-60 normal-case">(optional)</span>
+              </label>
+              <label className="mt-1 flex items-center gap-2 cursor-pointer bg-input border border-dashed border-border rounded-lg px-3 py-3 hover:border-primary transition">
+                <ImagePlus size={18} />
+                <span className="text-sm text-muted-foreground">
+                  {imageFile ? imageFile.name : "PNG, JPG, JPEG or WEBP"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {imagePreview && (
+                <div className="mt-2 flex items-start gap-2">
+                  <img src={imagePreview} alt="preview" className="rounded-lg max-h-40 sm:max-h-48 w-auto border border-border" />
+                  <button type="button" onClick={() => handleFile(null)} className="text-xs text-muted-foreground hover:text-[var(--pink)]">Remove</button>
+                </div>
+              )}
+            </div>
 
             <div>
               <label className="text-xs uppercase tracking-wider text-muted-foreground">Your words</label>
