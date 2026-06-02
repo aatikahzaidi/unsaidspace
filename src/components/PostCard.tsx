@@ -573,6 +573,9 @@ function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; 
         >
           <Heart size={14} fill={liked ? "currentColor" : "none"} /> {likesCount}
         </button>
+        {onReply && !editing && (
+          <button onClick={onReply} title="Reply" className="p-1 rounded text-muted-foreground hover:text-foreground text-xs">Reply</button>
+        )}
         {canEdit && !editing && (
           <button
             onClick={() => setEditing(true)}
