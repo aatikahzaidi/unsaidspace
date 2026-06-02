@@ -340,20 +340,29 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
 
       {open && (
         <div className="mt-5 border-t border-border pt-4 space-y-3">
-          {comments.map((c: any) => (
-            <CommentItem key={c.id} comment={c} postOwnerId={post.user_id} postId={post.id} />
-          ))}
+          <CommentTree
+            comments={comments}
+            postOwnerId={post.user_id}
+            postId={post.id}
+            onReply={(id) => setReplyTo({ id })}
+          />
           {comments.length === 0 && (
             <p className="text-sm text-muted-foreground italic">Be the first to say something.</p>
           )}
+          {replyTo && (
+            <div className="text-xs text-muted-foreground flex items-center gap-2">
+              Replying to a comment
+              <button onClick={() => setReplyTo(null)} className="text-[var(--pink)] hover:underline">cancel</button>
+            </div>
+          )}
           <form
-            onSubmit={(e) => { e.preventDefault(); const t = comment.trim(); if (t) submitComment(t); }}
+            onSubmit={(e) => { e.preventDefault(); const t = comment.trim(); if (t) submitComment(t, replyTo?.id ?? null); }}
             className="flex gap-2 mt-3"
           >
             <input
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder={user ? "Comment anonymously…" : "Sign in to comment"}
+              placeholder={user ? (replyTo ? "Write your reply…" : "Comment anonymously…") : "Sign in to comment"}
               disabled={!user}
               maxLength={1000}
               className="flex-1 bg-input border border-border rounded-full px-4 py-2 text-sm focus:outline-none focus:border-primary"
