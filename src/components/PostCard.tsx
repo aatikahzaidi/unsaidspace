@@ -403,7 +403,49 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
   );
 }
 
-function CommentItem({ comment, postOwnerId, postId }: { comment: any; postOwnerId: string; postId: string }) {
+function PostBody({ content, expanded, onToggle }: { content: string; expanded: boolean; onToggle: () => void }) {
+  const total = wordCount(content);
+  const shouldTruncate = total > WORD_LIMIT + WORD_BUFFER;
+  if (!shouldTruncate || expanded) {
+    return (
+      <>
+        <p className="mt-2 whitespace-pre-wrap text-foreground/90">{content}</p>
+        {shouldTruncate && (
+          <button onClick={onToggle} className="mt-1 text-sm text-[var(--pink)] hover:underline">Show less</button>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="mt-2 whitespace-pre-wrap text-foreground/90">
+        {truncateWords(content, WORD_LIMIT)}<span className="text-muted-foreground">… </span>
+      </p>
+      <button onClick={onToggle} className="mt-1 text-sm text-[var(--pink)] hover:underline">Show more</button>
+    </>
+  );
+}
+
+function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any[]; postOwnerId: string; postId: string; onReply: (parentId: string) => void }) {
+  const byParent = new Map<string | null, any[]>();
+  for (const c of comments) {
+    const k = (c.parent_comment_id ?? null) as string | null;
+    if (!byParent.has(k)) byParent.set(k, []);
+    byParent.get(k)!.push(c);
+  }
+  const render = (parentId: string | null, depth: number): React.ReactNode => {
+    const list = byParent.get(parentId) ?? [];
+    return list.map((c) => (
+      <div key={c.id} className={depth > 0 ? "ml-6 border-l border-border pl-3" : ""}>
+        <CommentItem comment={c} postOwnerId={postOwnerId} postId={postId} onReply={() => onReply(c.id)} />
+        {render(c.id, depth + 1)}
+      </div>
+    ));
+  };
+  return <>{render(null, 0)}</>;
+}
+
+function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; postOwnerId: string; postId: string; onReply?: () => void }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
