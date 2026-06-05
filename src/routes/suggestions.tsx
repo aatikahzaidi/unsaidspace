@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/suggestions")({
 
 function SuggestionsPage() {
   const { user, loading } = useAuth();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
 
   const { data: mine = [] } = useQuery({
@@ -26,6 +27,18 @@ function SuggestionsPage() {
       return data ?? [];
     },
   });
+
+  // Mark admin replies as read when viewing this page
+  useEffect(() => {
+    if (!user) return;
+    const hasUnread = mine.some((s: any) => s.admin_reply && !s.reply_read);
+    if (!hasUnread) return;
+    (async () => {
+      await supabase.rpc("mark_suggestion_replies_read");
+      qc.invalidateQueries({ queryKey: ["my-suggestions", user.id] });
+      qc.invalidateQueries({ queryKey: ["suggestion-unread", user.id] });
+    })();
+  }, [mine, user, qc]);
 
   if (loading) return <main className="px-4 py-20 text-center text-muted-foreground">…</main>;
 
@@ -64,6 +77,19 @@ function SuggestionsPage() {
                 <p className="text-xs text-muted-foreground mt-1">
                   {formatDistanceToNow(new Date(s.created_at), { addSuffix: true })} · {s.status}
                 </p>
+                {s.admin_reply && (
+                  <div className="mt-3 rounded-lg border border-[var(--lilac)]/40 bg-[color-mix(in_oklab,var(--lilac)_15%,var(--card))] p-3">
+                    <p className="text-xs uppercase tracking-wider text-[var(--lilac)] font-semibold mb-1">
+                      Reply from admin
+                    </p>
+                    <p className="text-sm whitespace-pre-wrap">{s.admin_reply}</p>
+                    {s.admin_reply_at && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {formatDistanceToNow(new Date(s.admin_reply_at), { addSuffix: true })}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
