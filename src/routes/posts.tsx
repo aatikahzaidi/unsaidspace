@@ -54,7 +54,7 @@ function PostsPage() {
     queryKey: ["posts", cat],
     queryFn: async () => {
       let q = supabase
-        .from("posts")
+        .from("posts_public")
         .select("*")
         .order("is_pinned", { ascending: false })
         .order("pinned_at", { ascending: false, nullsFirst: false })

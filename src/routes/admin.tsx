@@ -267,7 +267,7 @@ function SuggestionsInbox() {
     queryKey: ["admin-suggestions"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("suggestions").select("*")
+        .from("suggestions_admin").select("*")
         .order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       return data ?? [];

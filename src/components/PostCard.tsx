@@ -15,7 +15,7 @@ import { formatDistanceToNow } from "date-fns";
 
 export type PostRow = {
   id: string;
-  user_id: string;
+  is_mine?: boolean;
   title: string;
   content: string;
   category: string;
@@ -72,7 +72,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
   const [pendingComment, setPendingComment] = useState<{ text: string; parentId: string | null } | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string; category: string } | null>(null);
 
-  const isOwner = !!user && user.id === post.user_id;
+  const isOwner = !!user && !!post.is_mine;
   const canDeletePost = isOwner || isAdmin;
   const canEditPost = isOwner || isAdmin;
 
@@ -89,7 +89,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
     queryKey: ["comments", post.id],
     queryFn: async () => {
       const { data } = await supabase
-        .from("comments").select("*").eq("post_id", post.id)
+        .from("comments_public").select("*").eq("post_id", post.id)
         .order("created_at", { ascending: true });
       return data ?? [];
     },
@@ -342,7 +342,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
         <div className="mt-5 border-t border-border pt-4 space-y-3">
           <CommentTree
             comments={comments}
-            postOwnerId={post.user_id}
+            isPostOwner={!!post.is_mine}
             postId={post.id}
             onReply={(id) => setReplyTo({ id })}
           />
@@ -426,7 +426,7 @@ function PostBody({ content, expanded, onToggle }: { content: string; expanded: 
   );
 }
 
-function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any[]; postOwnerId: string; postId: string; onReply: (parentId: string) => void }) {
+function CommentTree({ comments, isPostOwner, postId, onReply }: { comments: any[]; isPostOwner: boolean; postId: string; onReply: (parentId: string) => void }) {
   const byParent = new Map<string | null, any[]>();
   for (const c of comments) {
     const k = (c.parent_comment_id ?? null) as string | null;
@@ -437,7 +437,7 @@ function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any
     const list = byParent.get(parentId) ?? [];
     return list.map((c) => (
       <div key={c.id} className={depth > 0 ? "ml-6 border-l border-border pl-3" : ""}>
-        <CommentItem comment={c} postOwnerId={postOwnerId} postId={postId} onReply={() => onReply(c.id)} />
+        <CommentItem comment={c} isPostOwner={isPostOwner} postId={postId} onReply={() => onReply(c.id)} />
         {render(c.id, depth + 1)}
       </div>
     ));
@@ -445,7 +445,7 @@ function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any
   return <>{render(null, 0)}</>;
 }
 
-function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; postOwnerId: string; postId: string; onReply?: () => void }) {
+function CommentItem({ comment, isPostOwner, postId, onReply }: { comment: any; isPostOwner: boolean; postId: string; onReply?: () => void }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -453,8 +453,7 @@ function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; 
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(comment.content);
 
-  const isCommentAuthor = !!user && user.id === comment.user_id;
-  const isPostOwner = !!user && user.id === postOwnerId;
+  const isCommentAuthor = !!user && !!comment.is_mine;
   const canDelete = isCommentAuthor || isPostOwner || isAdmin;
   const canEdit = isCommentAuthor;
   const edited = isEdited(comment.created_at, comment.updated_at);
