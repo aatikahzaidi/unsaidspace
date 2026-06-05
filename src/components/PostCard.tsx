@@ -72,7 +72,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
   const [pendingComment, setPendingComment] = useState<{ text: string; parentId: string | null } | null>(null);
   const [pendingEdit, setPendingEdit] = useState<{ title: string; content: string; category: string } | null>(null);
 
-  const isOwner = !!user && user.id === post.user_id;
+  const isOwner = !!user && !!post.is_mine;
   const canDeletePost = isOwner || isAdmin;
   const canEditPost = isOwner || isAdmin;
 
