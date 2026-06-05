@@ -89,7 +89,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
     queryKey: ["comments", post.id],
     queryFn: async () => {
       const { data } = await supabase
-        .from("comments").select("*").eq("post_id", post.id)
+        .from("comments_public").select("*").eq("post_id", post.id)
         .order("created_at", { ascending: true });
       return data ?? [];
     },
