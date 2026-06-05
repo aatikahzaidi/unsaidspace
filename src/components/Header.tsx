@@ -110,7 +110,7 @@ export function Header() {
   );
 }
 
-function NavLink({ to, icon, label, compact }: { to: string; icon: React.ReactNode; label: string; compact?: boolean }) {
+function NavLink({ to, icon, label, compact, badge }: { to: string; icon: React.ReactNode; label: string; compact?: boolean; badge?: number }) {
   return (
     <Link
       to={to as any}
@@ -119,9 +119,15 @@ function NavLink({ to, icon, label, compact }: { to: string; icon: React.ReactNo
     >
       {icon}
       <span className={compact ? "hidden xs:inline" : ""}>{label}</span>
+      {!!badge && badge > 0 && (
+        <span className="ml-0.5 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-[var(--pink)] text-[10px] font-bold text-background">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </Link>
   );
 }
+
 
 function BellLink({ unread }: { unread: number }) {
   return (
