@@ -445,7 +445,7 @@ function CommentTree({ comments, isPostOwner, postId, onReply }: { comments: any
   return <>{render(null, 0)}</>;
 }
 
-function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; postOwnerId: string; postId: string; onReply?: () => void }) {
+function CommentItem({ comment, isPostOwner, postId, onReply }: { comment: any; isPostOwner: boolean; postId: string; onReply?: () => void }) {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -453,8 +453,7 @@ function CommentItem({ comment, postOwnerId, postId, onReply }: { comment: any; 
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(comment.content);
 
-  const isCommentAuthor = !!user && user.id === comment.user_id;
-  const isPostOwner = !!user && user.id === postOwnerId;
+  const isCommentAuthor = !!user && !!comment.is_mine;
   const canDelete = isCommentAuthor || isPostOwner || isAdmin;
   const canEdit = isCommentAuthor;
   const edited = isEdited(comment.created_at, comment.updated_at);
