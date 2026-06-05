@@ -334,7 +334,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
           onClick={() => setOpen((o) => !o)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border hover:bg-secondary text-sm"
         >
-          <MessageCircle size={16} /> Comments ({commentsCount})
+          <MessageCircle size={16} /> Comments{commentsCount > 0 ? ` (${commentsCount})` : ""}
         </button>
       </div>
 
