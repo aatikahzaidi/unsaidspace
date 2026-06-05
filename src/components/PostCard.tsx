@@ -426,7 +426,7 @@ function PostBody({ content, expanded, onToggle }: { content: string; expanded: 
   );
 }
 
-function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any[]; postOwnerId: string; postId: string; onReply: (parentId: string) => void }) {
+function CommentTree({ comments, isPostOwner, postId, onReply }: { comments: any[]; isPostOwner: boolean; postId: string; onReply: (parentId: string) => void }) {
   const byParent = new Map<string | null, any[]>();
   for (const c of comments) {
     const k = (c.parent_comment_id ?? null) as string | null;
@@ -437,7 +437,7 @@ function CommentTree({ comments, postOwnerId, postId, onReply }: { comments: any
     const list = byParent.get(parentId) ?? [];
     return list.map((c) => (
       <div key={c.id} className={depth > 0 ? "ml-6 border-l border-border pl-3" : ""}>
-        <CommentItem comment={c} postOwnerId={postOwnerId} postId={postId} onReply={() => onReply(c.id)} />
+        <CommentItem comment={c} isPostOwner={isPostOwner} postId={postId} onReply={() => onReply(c.id)} />
         {render(c.id, depth + 1)}
       </div>
     ));
