@@ -15,7 +15,7 @@ import { formatDistanceToNow } from "date-fns";
 
 export type PostRow = {
   id: string;
-  user_id: string;
+  is_mine?: boolean;
   title: string;
   content: string;
   category: string;
