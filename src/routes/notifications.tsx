@@ -167,7 +167,7 @@ function PostModal({ postId, onClose }: { postId: string | null; onClose: () => 
     queryKey: ["post-single", postId],
     enabled: !!postId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("posts").select("*").eq("id", postId!).maybeSingle();
+      const { data, error } = await supabase.from("posts_public").select("*").eq("id", postId!).maybeSingle();
       if (error) throw error;
       return data as PostRow | null;
     },
