@@ -26,6 +26,23 @@ export function Header() {
     },
   });
 
+  // Unread admin reply badge (for the Suggestions link)
+  const { data: suggestionUnread = 0 } = useQuery({
+    queryKey: ["suggestion-unread", user?.id],
+    enabled: !!user && !isAdmin,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("suggestions")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", user!.id)
+        .eq("reply_read", false)
+        .not("admin_reply", "is", null);
+      return count ?? 0;
+    },
+  });
+
+
   useEffect(() => { setOpenMenu(false); }, [router.state.location.pathname]);
 
   return (
