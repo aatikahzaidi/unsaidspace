@@ -300,28 +300,84 @@ function SuggestionsInbox() {
         {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {!isLoading && items.length === 0 && <p className="text-muted-foreground text-sm">No suggestions yet.</p>}
         {items.map((s: any) => (
-          <div key={s.id} className="card-soft">
-            <p className="text-sm whitespace-pre-wrap">{s.content}</p>
-            <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(s.created_at), { addSuffix: true })} · {s.status}
-              </p>
-              <div className="flex items-center gap-2">
-                {s.status !== "done" && (
-                  <button
-                    onClick={() => setStatus.mutate({ id: s.id, status: "done" })}
-                    className="text-xs px-3 py-1 rounded-full border border-border hover:bg-secondary"
-                  >Mark done</button>
-                )}
-                <button
-                  onClick={() => del.mutate(s.id)}
-                  className="text-xs px-3 py-1 rounded-full text-muted-foreground hover:text-[var(--pink)]"
-                ><Trash2 size={12} /></button>
-              </div>
-            </div>
-          </div>
+          <SuggestionRow key={s.id} s={s} onStatus={(status) => setStatus.mutate({ id: s.id, status })} onDelete={() => del.mutate(s.id)} />
         ))}
       </div>
     </section>
   );
 }
+
+function SuggestionRow({ s, onStatus, onDelete }: { s: any; onStatus: (status: string) => void; onDelete: () => void }) {
+  const qc = useQueryClient();
+  const [replying, setReplying] = useState(false);
+  const [reply, setReply] = useState(s.admin_reply ?? "");
+
+  const send = useMutation({
+    mutationFn: async () => {
+      const t = reply.trim();
+      if (!t) throw new Error("Write a reply first");
+      const { error } = await supabase.rpc("admin_reply_suggestion", { _id: s.id, _reply: t });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Reply sent");
+      setReplying(false);
+      qc.invalidateQueries({ queryKey: ["admin-suggestions"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <div className="card-soft">
+      <p className="text-sm whitespace-pre-wrap">{s.content}</p>
+      {s.admin_reply && !replying && (
+        <div className="mt-3 rounded-lg border border-[var(--lilac)]/40 bg-[color-mix(in_oklab,var(--lilac)_15%,var(--card))] p-3">
+          <p className="text-xs uppercase tracking-wider text-[var(--lilac)] font-semibold mb-1">Your reply</p>
+          <p className="text-sm whitespace-pre-wrap">{s.admin_reply}</p>
+        </div>
+      )}
+      {replying && (
+        <div className="mt-3 space-y-2">
+          <textarea
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            rows={4}
+            maxLength={5000}
+            placeholder="Reply to this suggestion…"
+            className="w-full bg-input border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary resize-y"
+          />
+          <div className="flex justify-end gap-2">
+            <button onClick={() => { setReplying(false); setReply(s.admin_reply ?? ""); }} className="btn-ghost text-sm">Cancel</button>
+            <button onClick={() => send.mutate()} disabled={send.isPending} className="btn-primary text-sm disabled:opacity-50">
+              {send.isPending ? "Sending…" : "Send reply"}
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-xs text-muted-foreground">
+          {formatDistanceToNow(new Date(s.created_at), { addSuffix: true })} · {s.status}
+        </p>
+        <div className="flex items-center gap-2">
+          {!replying && (
+            <button
+              onClick={() => setReplying(true)}
+              className="text-xs px-3 py-1 rounded-full border border-border hover:bg-secondary"
+            >{s.admin_reply ? "Edit reply" : "Reply"}</button>
+          )}
+          {s.status !== "done" && (
+            <button
+              onClick={() => onStatus("done")}
+              className="text-xs px-3 py-1 rounded-full border border-border hover:bg-secondary"
+            >Mark done</button>
+          )}
+          <button
+            onClick={onDelete}
+            className="text-xs px-3 py-1 rounded-full text-muted-foreground hover:text-[var(--pink)]"
+          ><Trash2 size={12} /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

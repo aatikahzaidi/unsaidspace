@@ -2,9 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { Heart, MessageCircle, Pin, ShieldAlert, Sparkles, Flag } from "lucide-react";
+import { Heart, MessageCircle, Pin, ShieldAlert, Sparkles, Flag, Reply } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { PostCard, type PostRow } from "@/components/PostCard";
 
 export const Route = createFileRoute("/notifications")({
   head: () => ({ meta: [{ title: "Alerts · Unsaid" }] }),
@@ -14,6 +16,7 @@ export const Route = createFileRoute("/notifications")({
 function NotifPage() {
   const { user, loading } = useAuth();
   const qc = useQueryClient();
+  const [openPostId, setOpenPostId] = useState<string | null>(null);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["notifications", user?.id],
@@ -69,13 +72,17 @@ function NotifPage() {
             <p className="text-muted-foreground mt-2">When someone hearts or comments on your posts, you'll see it here.</p>
           </div>
         )}
-        {items.map((n: any) => <NotifRow key={n.id} n={n} />)}
+        {items.map((n: any) => (
+          <NotifRow key={n.id} n={n} onOpenPost={(id) => setOpenPostId(id)} />
+        ))}
       </div>
+
+      <PostModal postId={openPostId} onClose={() => setOpenPostId(null)} />
     </main>
   );
 }
 
-function NotifRow({ n }: { n: any }) {
+function NotifRow({ n, onOpenPost }: { n: any; onOpenPost: (id: string) => void }) {
   const count = n.count ?? 1;
   let text = "";
   let icon: React.ReactNode = <Heart size={18} fill="currentColor" />;
@@ -95,11 +102,17 @@ function NotifRow({ n }: { n: any }) {
       icon = <MessageCircle size={18} />;
       color = "var(--mint)";
       break;
+    case "reply_comment":
+      text = "Someone replied to your comment";
+      icon = <Reply size={18} />;
+      color = "var(--mint)";
+      break;
     case "pinned":
       text = "An admin pinned your post ✦";
       icon = <Pin size={18} />;
       color = "var(--yellow)";
       break;
+    case "removed":
     case "removed_post":
       text = `Your post was removed by an admin${n.reason ? `: ${n.reason}` : ""}`;
       icon = <ShieldAlert size={18} />;
@@ -115,6 +128,7 @@ function NotifRow({ n }: { n: any }) {
       icon = <Sparkles size={18} />;
       color = "var(--lilac)";
       break;
+    case "flagged":
     case "flagged_post":
     case "flagged_comment":
       text = "Content flagged for your review";
@@ -125,29 +139,48 @@ function NotifRow({ n }: { n: any }) {
       text = "New activity";
   }
 
-  const Wrapper: any = n.post_id
-    ? ({ children }: any) => (
-        <Link to="/posts" search={{ cat: undefined } as any} className="block">{children}</Link>
-      )
-    : ({ children }: any) => <div>{children}</div>;
+  const clickable = !!n.post_id;
+  return (
+    <div
+      onClick={() => clickable && onOpenPost(n.post_id)}
+      className={`card-soft !py-3 flex items-center gap-3 ${!n.read ? "ring-1 ring-[var(--pink)]/40" : ""} ${clickable ? "cursor-pointer hover:bg-secondary/30" : ""}`}
+    >
+      <div
+        className="grid place-items-center h-9 w-9 rounded-full shrink-0"
+        style={{ background: `color-mix(in oklab, ${color} 25%, var(--card))`, color }}
+      >
+        {icon}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm">{text}</p>
+        <p className="text-xs text-muted-foreground">
+          {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+        </p>
+      </div>
+      {!n.read && <span className="h-2 w-2 rounded-full bg-[var(--pink)] shrink-0" />}
+    </div>
+  );
+}
+
+function PostModal({ postId, onClose }: { postId: string | null; onClose: () => void }) {
+  const { data: post, isLoading } = useQuery({
+    queryKey: ["post-single", postId],
+    enabled: !!postId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("posts").select("*").eq("id", postId!).maybeSingle();
+      if (error) throw error;
+      return data as PostRow | null;
+    },
+  });
 
   return (
-    <Wrapper>
-      <div className={`card-soft !py-3 flex items-center gap-3 ${!n.read ? "ring-1 ring-[var(--pink)]/40" : ""}`}>
-        <div
-          className="grid place-items-center h-9 w-9 rounded-full shrink-0"
-          style={{ background: `color-mix(in oklab, ${color} 25%, var(--card))`, color }}
-        >
-          {icon}
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm">{text}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
-          </p>
-        </div>
-        {!n.read && <span className="h-2 w-2 rounded-full bg-[var(--pink)] shrink-0" />}
-      </div>
-    </Wrapper>
+    <Dialog open={!!postId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogTitle className="sr-only">Post</DialogTitle>
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
+        {!isLoading && !post && <p className="text-muted-foreground">This post is no longer available.</p>}
+        {post && <PostCard post={post} defaultOpen />}
+      </DialogContent>
+    </Dialog>
   );
 }

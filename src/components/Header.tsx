@@ -26,6 +26,23 @@ export function Header() {
     },
   });
 
+  // Unread admin reply badge (for the Suggestions link)
+  const { data: suggestionUnread = 0 } = useQuery({
+    queryKey: ["suggestion-unread", user?.id],
+    enabled: !!user && !isAdmin,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("suggestions")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", user!.id)
+        .eq("reply_read", false)
+        .not("admin_reply", "is", null);
+      return count ?? 0;
+    },
+  });
+
+
   useEffect(() => { setOpenMenu(false); }, [router.state.location.pathname]);
 
   return (
@@ -39,8 +56,9 @@ export function Header() {
         {/* DESKTOP NAV */}
         <nav className="hidden md:flex items-center gap-1">
           <NavLink to="/posts" icon={<Feather size={16} />} label="Posts" />
-          {user && !isAdmin && <NavLink to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
+          {user && !isAdmin && <NavLink to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" badge={suggestionUnread} />}
           {user && <NavLink to="/my-posts" icon={<User size={16} />} label="Me" />}
+
           {user && <BellLink unread={unread} />}
           {user && isAdmin && <NavLink to="/admin" icon={<Shield size={16} />} label="Admin" />}
           {user ? (
@@ -77,7 +95,7 @@ export function Header() {
       {openMenu && user && (
         <div className="md:hidden border-t border-border bg-background/95 backdrop-blur">
           <div className="mx-auto max-w-6xl px-4 py-3 flex flex-col gap-1">
-            {!isAdmin && <MobileItem to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
+            {!isAdmin && <MobileItem to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" badge={suggestionUnread} />}
             <MobileItem to="/my-posts" icon={<User size={16} />} label="Me" />
             <MobileItem to="/notifications" icon={<Bell size={16} />} label="Alerts" badge={unread} />
             {isAdmin && <MobileItem to="/admin" icon={<Shield size={16} />} label="Admin" />}
@@ -92,7 +110,7 @@ export function Header() {
   );
 }
 
-function NavLink({ to, icon, label, compact }: { to: string; icon: React.ReactNode; label: string; compact?: boolean }) {
+function NavLink({ to, icon, label, compact, badge }: { to: string; icon: React.ReactNode; label: string; compact?: boolean; badge?: number }) {
   return (
     <Link
       to={to as any}
@@ -101,9 +119,15 @@ function NavLink({ to, icon, label, compact }: { to: string; icon: React.ReactNo
     >
       {icon}
       <span className={compact ? "hidden xs:inline" : ""}>{label}</span>
+      {!!badge && badge > 0 && (
+        <span className="ml-0.5 min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full bg-[var(--pink)] text-[10px] font-bold text-background">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </Link>
   );
 }
+
 
 function BellLink({ unread }: { unread: number }) {
   return (
