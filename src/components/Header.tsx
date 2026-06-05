@@ -95,7 +95,7 @@ export function Header() {
       {openMenu && user && (
         <div className="md:hidden border-t border-border bg-background/95 backdrop-blur">
           <div className="mx-auto max-w-6xl px-4 py-3 flex flex-col gap-1">
-            {!isAdmin && <MobileItem to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
+            {!isAdmin && <MobileItem to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" badge={suggestionUnread} />}
             <MobileItem to="/my-posts" icon={<User size={16} />} label="Me" />
             <MobileItem to="/notifications" icon={<Bell size={16} />} label="Alerts" badge={unread} />
             {isAdmin && <MobileItem to="/admin" icon={<Shield size={16} />} label="Admin" />}
