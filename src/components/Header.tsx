@@ -56,8 +56,9 @@ export function Header() {
         {/* DESKTOP NAV */}
         <nav className="hidden md:flex items-center gap-1">
           <NavLink to="/posts" icon={<Feather size={16} />} label="Posts" />
-          {user && !isAdmin && <NavLink to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" />}
+          {user && !isAdmin && <NavLink to="/suggestions" icon={<Lightbulb size={16} />} label="Suggestions" badge={suggestionUnread} />}
           {user && <NavLink to="/my-posts" icon={<User size={16} />} label="Me" />}
+
           {user && <BellLink unread={unread} />}
           {user && isAdmin && <NavLink to="/admin" icon={<Shield size={16} />} label="Admin" />}
           {user ? (
