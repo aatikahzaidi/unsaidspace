@@ -342,7 +342,7 @@ export function PostCard({ post, defaultOpen = false }: { post: PostRow; default
         <div className="mt-5 border-t border-border pt-4 space-y-3">
           <CommentTree
             comments={comments}
-            postOwnerId={post.user_id}
+            isPostOwner={!!post.is_mine}
             postId={post.id}
             onReply={(id) => setReplyTo({ id })}
           />
